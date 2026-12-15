@@ -15,7 +15,7 @@ Spec files, glossary, trace graph, CI invariants.
 
 ## v1: Verification
 - Done: predicate type checking (ADR 0025), needed by SPEC-05
-- SPEC-05, SPEC-06, SPEC-07 (contradiction, redundancy, completeness on predicates)
+- Done: SPEC-05, SPEC-06, SPEC-07 (contradiction, redundancy, completeness on predicates)
 - CODE-04, CODE-05, CODE-06 (coverage-derived mapping, orphan/overlap reports)
 - TEST-05, TEST-06 (red-first, mutation gate)
 - REL-01 (queries needing coverage and mutation data)

@@ -11,6 +11,10 @@ public record Finding(Severity severity, String requirement, SourceLocation loca
         return new Finding(Severity.WARNING, requirement, location, message);
     }
 
+    public static Finding hint(String requirement, SourceLocation location, String message) {
+        return new Finding(Severity.HINT, requirement, location, message);
+    }
+
     public boolean isError() {
         return severity == Severity.ERROR;
     }

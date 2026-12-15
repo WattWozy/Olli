@@ -82,7 +82,8 @@ class OlliAcceptanceTest {
         Result result = olli("check", "--project", EXAMPLE.toString());
 
         assertThat(result.err()).isEmpty();
-        assertThat(result.out()).contains("1 spec, 1 test group, 1 use case").contains("OK: 0 errors, 0 warnings");
+        assertThat(result.out()).contains("1 spec, 1 test group, 1 use case").contains("OK: 0 errors, 0 warnings, 1 hint")
+                .contains("HINT").contains("billing.monthly_run: no spec covers invoice.status = DRAFT");
         assertThat(result.exitCode()).isZero();
     }
 

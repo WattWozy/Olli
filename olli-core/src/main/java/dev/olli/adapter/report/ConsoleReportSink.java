@@ -35,7 +35,8 @@ public final class ConsoleReportSink implements ReportSink {
             technical.forEach(test -> out.println("  " + test.name() + ": " + test.technicalReason().orElse("")));
         }
         out.println((report.passed() ? "OK: " : "FAILED: ")
-                + count(report.errors(), "error") + ", " + count(report.warnings(), "warning"));
+                + count(report.errors(), "error") + ", " + count(report.warnings(), "warning")
+                + ", " + count(report.hints(), "hint"));
     }
 
     @Override

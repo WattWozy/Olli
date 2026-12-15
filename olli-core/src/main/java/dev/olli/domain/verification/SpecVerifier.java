@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-/** Compares specs with each other by proof, not by guess (SPEC-05, ADR 0026). */
+/** Compares specs with each other by proof, not by guess (SPEC-05 to SPEC-07, ADRs 0026 and 0027). */
 public final class SpecVerifier {
 
     /** A spec that can be compared: not deprecated, with a usable compiled layer. */
@@ -43,13 +43,24 @@ public final class SpecVerifier {
         var verifier = new SpecVerifier(glossaries);
         List<Rule> rules = specs.stream()
                 .filter(spec -> spec.status() != SpecStatus.DEPRECATED && spec.compiled().isPresent())
-                .map(spec -> new Rule(spec, spec.compiled().get())).toList();
+                .map(spec -> new Rule(spec, spec.compiled().get()))
+                .filter(verifier::canApply).toList();
         for (int later = 1; later < rules.size(); later++) {
             for (Rule earlier : rules.subList(0, later)) {
                 if (rules.get(later).answersTheSameEventAs(earlier)) {
                     verifier.checkContradiction(earlier, rules.get(later));
+                    verifier.checkRedundancy(earlier, rules.get(later));
                 }
             }
+        }
+        List<Rule> remaining = new ArrayList<>(rules);
+        while (!remaining.isEmpty()) {
+            Rule first = remaining.getFirst();
+            List<Rule> sameEvent = remaining.stream().filter(first::answersTheSameEventAs).toList();
+            verifier.findings.addAll(new Completeness(glossaries.get(first.spec().context()))
+                    .hints(first.spec().location(), first.layer().event(),
+                            sameEvent.stream().map(rule -> rule.layer().given()).toList()));
+            remaining.removeAll(sameEvent);
         }
         return List.copyOf(verifier.findings);
     }
@@ -72,6 +83,46 @@ public final class SpecVerifier {
                 }
             }
         }
+    }
+
+    /** A Given that is always false would make a spec agree with everything, so it is reported and left out. */
+    private boolean canApply(Rule rule) {
+        if (solve(rule, rule.layer().given()) instanceof Unsatisfiable) {
+            findings.add(Finding.warning("SPEC-06", rule.spec().location(),
+                    rule.spec().id() + " can never apply: its Given is always false"));
+            return false;
+        }
+        return true;
+    }
+
+    private void checkRedundancy(Rule earlier, Rule later) {
+        if (implies(earlier, later)) {
+            reportRedundant(later, earlier);
+        } else if (implies(later, earlier)) {
+            reportRedundant(earlier, later);
+        }
+    }
+
+    private void reportRedundant(Rule rule, Rule because) {
+        findings.add(Finding.warning("SPEC-06", rule.spec().location(),
+                rule.spec().id() + " is redundant: " + because.spec().id() + " already implies it"));
+    }
+
+    /** Whether the general rule applies whenever the special one does, with at least the same outcome. */
+    private boolean implies(Rule general, Rule special) {
+        if (special.spec().status() == SpecStatus.APPROVED && general.spec().status() != SpecStatus.APPROVED) {
+            return false;
+        }
+        Condition given = special.layer().given();
+        return isImpossible(special, new Condition.And(given, new Condition.Not(general.layer().given())))
+                && special.layer().then().stream().allMatch(effect -> general.layer().then().stream()
+                        .filter(other -> other.target().equals(effect.target()))
+                        .anyMatch(other -> isImpossible(special, new Condition.And(given, different(effect, other)))));
+    }
+
+    /** Undecided counts as possible, so redundancy is only ever reported when proven. */
+    private boolean isImpossible(Rule rule, Condition condition) {
+        return solve(rule, condition) instanceof Unsatisfiable;
     }
 
     private Satisfiability solve(Rule rule, Condition condition) {

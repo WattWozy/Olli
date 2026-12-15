@@ -10,9 +10,10 @@ import dev.olli.domain.spec.SpecAssembler;
 import dev.olli.domain.trace.TraceAssembler;
 import dev.olli.domain.verification.SpecVerifier;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
-/** Rebuilds the trace graph from the project's files and checks every rule (SPEC-05, REL-03, NFR-03). */
+/** Rebuilds the trace graph from the project's files and checks every rule (SPEC-01 to SPEC-07, REL-03, NFR-03). */
 public final class CheckProject {
 
     private final GlossarySource glossarySource;
@@ -31,6 +32,7 @@ public final class CheckProject {
         var specs = collect(SpecAssembler.assemble(collect(specSource.load(), findings), glossaries), findings);
         findings.addAll(SpecVerifier.verify(specs.specs(), glossaries));
         var graph = collect(TraceAssembler.assemble(specs, collect(linkSource.load(), findings)), findings);
+        findings.sort(Comparator.comparing(Finding::severity));
         return new CheckReport(graph, List.copyOf(findings));
     }
 
