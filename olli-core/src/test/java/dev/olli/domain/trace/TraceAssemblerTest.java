@@ -9,6 +9,8 @@ import dev.olli.domain.spec.BusinessLayer;
 import dev.olli.domain.spec.Spec;
 import dev.olli.domain.spec.SpecSet;
 import dev.olli.domain.spec.SpecStatus;
+import dev.olli.domain.trace.CodeType.Kind;
+import dev.olli.domain.trace.CodeType.Supertype;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -29,7 +31,7 @@ class TraceAssemblerTest {
     }
 
     private static CodeType useCase(String name, String... ids) {
-        return new CodeType(name, HERE, Optional.of(List.of(ids)), true);
+        return new CodeType(name, HERE, Optional.of(List.of(ids)), true, Kind.CLASS, List.of());
     }
 
     private static Outcome<TraceGraph> assemble(SpecStatus status, List<TestType> tests, List<CodeType> code) {
@@ -135,14 +137,14 @@ class TraceAssemblerTest {
         CodeType linked = useCase("U", "INV-1");
 
         assertThat(messages(assemble(SpecStatus.APPROVED, tests,
-                List.of(linked, new CodeType("X", HERE, Optional.empty(), true)))))
+                List.of(linked, new CodeType("X", HERE, Optional.empty(), true, Kind.CLASS, List.of())))))
                 .containsExactly("orphan use case: X has no spec ID");
         assertThat(messages(assemble(SpecStatus.APPROVED, tests, List.of(linked, useCase("X", "INV-9")))))
                 .containsExactly("orphan use case: X refers to unknown spec INV-9");
         assertThat(messages(assemble(SpecStatus.APPROVED, tests, List.of(linked, useCase("X")))))
                 .containsExactly("orphan use case: X has no spec ID");
         assertThat(messages(assemble(SpecStatus.APPROVED, tests,
-                List.of(linked, new CodeType("Plain", HERE, Optional.empty(), false))))).isEmpty();
+                List.of(linked, new CodeType("Plain", HERE, Optional.empty(), false, Kind.CLASS, List.of()))))).isEmpty();
     }
 
     @Test
@@ -151,5 +153,57 @@ class TraceAssemblerTest {
         var types = new DeclaredTypes(List.of(group("T", "INV-1")), List.of(useCase("U", "INV-1")));
 
         assertThat(TraceAssembler.assemble(specs, types).findings()).isEmpty();
+    }
+
+    private static CodeType plain(String name, Kind kind, Supertype... supertypes) {
+        return new CodeType(name, HERE, Optional.empty(), false, kind, List.of(supertypes));
+    }
+
+    private static Supertype implementing(String... candidates) {
+        return new Supertype(List.of(candidates), true);
+    }
+
+    private static Supertype extending(String... candidates) {
+        return new Supertype(List.of(candidates), false);
+    }
+
+    private static List<String> messagesForCode(CodeType... code) {
+        return messages(assemble(SpecStatus.DRAFT, List.of(), List.of(code)));
+    }
+
+    @Test
+    void classImplementingAnInputPortMustBeMarked() {
+        CodeType port = plain("a.port.in.Pay", Kind.INTERFACE);
+
+        assertThat(messagesForCode(port, plain("a.PayService", Kind.CLASS, implementing("a.Pay", "a.port.in.Pay"))))
+                .containsExactly("a.PayService implements input port a.port.in.Pay but has no @UseCase");
+        assertThat(messagesForCode(plain("a.PayService", Kind.CLASS, implementing("a.port.in.Pay"))))
+                .as("port outside the code roots").hasSize(1);
+        assertThat(messages(assemble(SpecStatus.APPROVED, List.of(group("T", "INV-1")), List.of(new CodeType("a.S", HERE,
+                Optional.of(List.of("INV-1")), false, Kind.CLASS, List.of(implementing("a.port.in.Pay")))))))
+                .as("@Spec alone is not enough").hasSize(1);
+    }
+
+    @Test
+    void inputPortsAreFoundThroughAbstractClassesAndOtherInterfaces() {
+        assertThat(messagesForCode(
+                plain("a.port.in.Pay", Kind.INTERFACE),
+                plain("a.Wide", Kind.INTERFACE, implementing("a.port.in.Pay")),
+                plain("a.Base", Kind.ABSTRACT_CLASS, implementing("a.Wide")),
+                plain("a.Real", Kind.CLASS, extending("a.Base"))))
+                .containsExactly("a.Real implements input port a.port.in.Pay but has no @UseCase");
+    }
+
+    @Test
+    void otherTypesNeedNoMark() {
+        assertThat(messagesForCode(
+                plain("a.port.in.Result", Kind.INTERFACE),
+                plain("a.port.in.Ok", Kind.CLASS, implementing("a.port.in.Result")),
+                plain("a.port.in.PayException", Kind.CLASS),
+                plain("a.Special", Kind.CLASS, extending("a.port.in.PayException")),
+                plain("a.Repo", Kind.CLASS, implementing("a.port.out.Repository")),
+                plain("a.Loop", Kind.CLASS, extending("a.Loop")),
+                plain("a.Report", Kind.CLASS, implementing("a.report.index.X"))))
+                .isEmpty();
     }
 }

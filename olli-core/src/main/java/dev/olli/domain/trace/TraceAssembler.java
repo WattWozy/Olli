@@ -26,6 +26,7 @@ public final class TraceAssembler {
         var assembler = new TraceAssembler(specs);
         types.tests().forEach(assembler::addTest);
         types.code().forEach(assembler::addCode);
+        assembler.checkInputPorts(types.code());
         List<TraceRow> rows = specs.specs().stream().map(assembler::row).toList();
         return new Outcome<>(new TraceGraph(rows, List.copyOf(assembler.technicalTests)), assembler.findings);
     }
@@ -73,6 +74,13 @@ public final class TraceAssembler {
         ids.stream().filter(id -> !specs.knownIds().contains(id)).forEach(id -> error("REL-03", type.location(),
                 "orphan use case: " + type.name() + " refers to unknown spec " + id));
         useCases.add(type);
+    }
+
+    private void checkInputPorts(List<CodeType> code) {
+        InputPorts ports = new InputPorts(code);
+        code.stream().filter(type -> !type.useCase()).forEach(type -> ports.implementedBy(type).ifPresent(
+                port -> error("REL-03", type.location(),
+                        type.name() + " implements input port " + port + " but has no @UseCase")));
     }
 
     private TraceRow row(Spec spec) {

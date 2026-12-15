@@ -1,6 +1,6 @@
 # 0019. Declared links are read from Java source
 
-**Status:** default, awaiting review
+**Status:** accepted
 
 ## Decision
 Olli parses Java source with JavaParser to find `@Spec`, `@UseCase` and `@TechnicalTest`. It does not compile the project or read bytecode.

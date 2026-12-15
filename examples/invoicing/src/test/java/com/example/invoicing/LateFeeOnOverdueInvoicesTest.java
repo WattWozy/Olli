@@ -2,8 +2,9 @@ package com.example.invoicing;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.example.invoicing.application.InvoiceRepository;
 import com.example.invoicing.application.MonthlyBillingUseCase;
+import com.example.invoicing.application.port.in.RunMonthlyBilling;
+import com.example.invoicing.application.port.out.InvoiceRepository;
 import com.example.invoicing.domain.Invoice;
 import com.example.invoicing.domain.InvoiceStatus;
 import dev.olli.annotations.Spec;
@@ -23,7 +24,8 @@ class LateFeeOnOverdueInvoicesTest {
     private static Invoice afterBilling(InvoiceStatus status, int daysSinceIssue) {
         Invoice invoice = new Invoice(status, TODAY.minusDays(daysSinceIssue), new BigDecimal("200"), BigDecimal.TEN);
         InvoiceRepository repository = () -> List.of(invoice);
-        new MonthlyBillingUseCase(repository).run(TODAY);
+        RunMonthlyBilling billing = new MonthlyBillingUseCase(repository);
+        billing.run(TODAY);
         return invoice;
     }
 

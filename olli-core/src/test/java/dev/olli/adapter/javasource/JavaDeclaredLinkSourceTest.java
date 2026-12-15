@@ -7,6 +7,8 @@ import dev.olli.domain.finding.Outcome;
 import dev.olli.domain.trace.CodeType;
 import dev.olli.domain.trace.DeclaredTypes;
 import dev.olli.domain.trace.TestType;
+import dev.olli.domain.trace.CodeType.Kind;
+import dev.olli.domain.trace.CodeType.Supertype;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -126,5 +128,40 @@ class JavaDeclaredLinkSourceTest {
     @Test
     void reportsUnparseableSource() throws Exception {
         assertThat(problems("class {")).singleElement().asString().startsWith("cannot parse Java");
+    }
+
+    private List<CodeType> codeTypes(String source) throws Exception {
+        Files.writeString(code.resolve("X.java"), source);
+        return load().value().code();
+    }
+
+    @Test
+    void readsSupertypesWithEveryNameTheyCouldMean() throws Exception {
+        assertThat(codeTypes("""
+                package a;
+                import b.port.in.Pay;
+                import c.*;
+                class X extends Base implements Pay, d.port.in.Run, Other<String> {}
+                """)).singleElement().satisfies(type -> assertThat(type.supertypes()).containsExactly(
+                new Supertype(List.of("a.Base", "c.Base"), false),
+                new Supertype(List.of("b.port.in.Pay"), true),
+                new Supertype(List.of("d.port.in.Run", "a.d.port.in.Run", "c.d.port.in.Run"), true),
+                new Supertype(List.of("a.Other", "c.Other"), true)));
+    }
+
+    @Test
+    void readsKindsAndNestedTypes() throws Exception {
+        assertThat(codeTypes("""
+                package a;
+                abstract class X {
+                    interface I {}
+                    record R() implements I {}
+                    enum E { A }
+                }
+                """)).extracting(CodeType::name, CodeType::kind).containsExactly(
+                org.assertj.core.groups.Tuple.tuple("a.X", Kind.ABSTRACT_CLASS),
+                org.assertj.core.groups.Tuple.tuple("a.X.I", Kind.INTERFACE),
+                org.assertj.core.groups.Tuple.tuple("a.X.R", Kind.CLASS),
+                org.assertj.core.groups.Tuple.tuple("a.X.E", Kind.CLASS));
     }
 }

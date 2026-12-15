@@ -1,6 +1,6 @@
 # 0021. Links to draft or deprecated specs are warnings
 
-**Status:** default, awaiting review
+**Status:** accepted
 
 ## Decision
 Only approved specs must have a test group and a use case. Tests or code linked to a draft or deprecated spec give a warning, not an error.

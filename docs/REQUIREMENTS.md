@@ -78,7 +78,7 @@ Each requirement has a stable ID. Key behaviours are written in Given/When/Then,
     And only then is code regenerated, scoped to the old footprint plus whatever the new tests touch
     And the row is done when tests are green, ARX is clean and the mutation gate passes
   ```
-- **REL-03** **CI invariants:** no approved spec without a test group; no test without a spec; no use case without a spec.
+- **REL-03** **CI invariants:** no approved spec without a test group; no test without a spec; no use case without a spec; no class implementing an input port without `@UseCase` (ADR 0020).
 - **REL-04** **Provenance.** Every generated artifact records model, model version, input hash, timestamp. Generation is reproducible.
 
 ## 6. Orchestration

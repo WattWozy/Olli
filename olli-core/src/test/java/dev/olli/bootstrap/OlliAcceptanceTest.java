@@ -112,6 +112,14 @@ class OlliAcceptanceTest {
     }
 
     @Test
+    void failsOnInputPortImplementationWithoutUseCase() throws IOException {
+        replace(USE_CASE, "@UseCase", "");
+        replace(USE_CASE, "@Spec(\"INV-012\")", "");
+        assertFailsWith("MonthlyBillingUseCase implements input port "
+                + "com.example.invoicing.application.port.in.RunMonthlyBilling but has no @UseCase");
+    }
+
+    @Test
     void failsOnUndefinedTerm() throws IOException {
         replace(SPEC, "invoice.status = ISSUED", "client.vip = true");
         assertFailsWith("undefined term: client.vip");

@@ -1,7 +1,10 @@
 package dev.olli.adapter.javasource;
 
 import com.github.javaparser.ast.CompilationUnit;
+import com.github.javaparser.ast.ImportDeclaration;
+import com.github.javaparser.ast.body.AnnotationDeclaration;
 import com.github.javaparser.ast.body.BodyDeclaration;
+import com.github.javaparser.ast.body.ClassOrInterfaceDeclaration;
 import com.github.javaparser.ast.body.MethodDeclaration;
 import com.github.javaparser.ast.body.TypeDeclaration;
 import com.github.javaparser.ast.expr.AnnotationExpr;
@@ -11,9 +14,13 @@ import com.github.javaparser.ast.expr.NormalAnnotationExpr;
 import com.github.javaparser.ast.expr.SingleMemberAnnotationExpr;
 import com.github.javaparser.ast.expr.StringLiteralExpr;
 import com.github.javaparser.ast.nodeTypes.NodeWithAnnotations;
+import com.github.javaparser.ast.nodeTypes.NodeWithImplements;
+import com.github.javaparser.ast.type.ClassOrInterfaceType;
 import dev.olli.domain.finding.Finding;
 import dev.olli.domain.finding.SourceLocation;
 import dev.olli.domain.trace.CodeType;
+import dev.olli.domain.trace.CodeType.Kind;
+import dev.olli.domain.trace.CodeType.Supertype;
 import dev.olli.domain.trace.TestType;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -48,10 +55,63 @@ final class TypeReader {
     }
 
     List<CodeType> codeTypes() {
-        return unit.getTypes().stream().map(type -> {
+        List<CodeType> types = new ArrayList<>();
+        for (TypeDeclaration<?> type : unit.getTypes()) {
             rejectNestedSpecs(type, type.getNameAsString());
-            return new CodeType(name(type), location(type), specIds(type), annotation(type, "UseCase").isPresent());
-        }).toList();
+            addCodeTypes(type, types);
+        }
+        return types;
+    }
+
+    private void addCodeTypes(TypeDeclaration<?> type, List<CodeType> types) {
+        types.add(new CodeType(name(type), location(type), specIds(type), annotation(type, "UseCase").isPresent(),
+                kind(type), supertypes(type)));
+        for (BodyDeclaration<?> member : type.getMembers()) {
+            if (member instanceof TypeDeclaration<?> nested) {
+                addCodeTypes(nested, types);
+            }
+        }
+    }
+
+    private static Kind kind(TypeDeclaration<?> type) {
+        if (type instanceof AnnotationDeclaration
+                || type instanceof ClassOrInterfaceDeclaration declaration && declaration.isInterface()) {
+            return Kind.INTERFACE;
+        }
+        return type instanceof ClassOrInterfaceDeclaration declaration && declaration.isAbstract()
+                ? Kind.ABSTRACT_CLASS : Kind.CLASS;
+    }
+
+    private List<Supertype> supertypes(TypeDeclaration<?> type) {
+        List<Supertype> supertypes = new ArrayList<>();
+        if (type instanceof ClassOrInterfaceDeclaration declaration) {
+            declaration.getExtendedTypes().forEach(
+                    found -> supertypes.add(new Supertype(candidates(found), declaration.isInterface())));
+        }
+        if (type instanceof NodeWithImplements<?> declaration) {
+            declaration.getImplementedTypes().forEach(
+                    found -> supertypes.add(new Supertype(candidates(found), true)));
+        }
+        return supertypes;
+    }
+
+    /** An explicit import settles a name. Otherwise it may come from this package or any wildcard import. */
+    private List<String> candidates(ClassOrInterfaceType type) {
+        String name = type.getNameWithScope();
+        String first = name.split("\\.")[0];
+        for (ImportDeclaration found : unit.getImports()) {
+            if (!found.isAsterisk() && found.getName().getIdentifier().equals(first)) {
+                return List.of(found.getNameAsString() + name.substring(first.length()));
+            }
+        }
+        List<String> candidates = new ArrayList<>();
+        if (!name.equals(first)) {
+            candidates.add(name);
+        }
+        candidates.add(unit.getPackageDeclaration().map(found -> found.getNameAsString() + ".").orElse("") + name);
+        unit.getImports().stream().filter(ImportDeclaration::isAsterisk)
+                .forEach(found -> candidates.add(found.getNameAsString() + "." + name));
+        return List.copyOf(candidates);
     }
 
     private Optional<List<String>> specIds(TypeDeclaration<?> type) {

@@ -1,6 +1,6 @@
 # 0018. JaCoCo coverage gate
 
-**Status:** accepted; thresholds are a default, awaiting review
+**Status:** accepted
 
 ## Decision
 The build fails below 90% line coverage or 80% branch coverage per module.

@@ -1,6 +1,6 @@
 # 0023. One olli.yaml per managed project
 
-**Status:** default, awaiting review
+**Status:** accepted
 
 ## Decision
 - `olli.yaml` sits in the managed project's root and holds the spec, test and code roots and the model routing. Unknown keys and missing directories are errors.
