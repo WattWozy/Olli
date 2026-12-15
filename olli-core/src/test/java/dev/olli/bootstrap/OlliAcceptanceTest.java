@@ -132,6 +132,17 @@ class OlliAcceptanceTest {
     }
 
     @Test
+    void flagsTheContradictionFixture() throws IOException {
+        config("spec-roots: [specs/fixtures/contradiction]", "test-roots: [src/test/java]", "code-roots: [src/main/java]");
+        assertThat(check().out()).contains("INV-013 contradicts INV-012 on invoice.fees").contains("OK: 0 errors, 1 warning");
+
+        replace("specs/fixtures/contradiction/invoicing.feature", "@status:draft", "@status:approved");
+        Result result = check();
+        assertThat(result.out()).containsPattern("ERROR .*INV-013 contradicts INV-012 on invoice.fees");
+        assertThat(result.exitCode()).isEqualTo(1);
+    }
+
+    @Test
     void listsTechnicalTests() throws IOException {
         Files.writeString(project.resolve("src/test/java/RepoTest.java"), """
                 import dev.olli.annotations.TechnicalTest;

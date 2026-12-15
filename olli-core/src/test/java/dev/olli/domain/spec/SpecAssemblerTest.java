@@ -138,4 +138,9 @@ class SpecAssemblerTest {
         assertThat(messages(assemble(raw(TAGS, BUSINESS, List.of(block("a = true AND b = 1"))))))
                 .containsExactly("INV-1: undefined term: b");
     }
+
+    @Test
+    void compiledLayerWithUnknownWordsIsNotUsable() {
+        assertThat(assemble(raw(TAGS, BUSINESS, List.of(block("b = 1")))).value().specs().getFirst().compiled()).isEmpty();
+    }
 }

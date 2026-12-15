@@ -8,10 +8,11 @@ import dev.olli.domain.finding.Outcome;
 import dev.olli.domain.glossary.GlossaryAssembler;
 import dev.olli.domain.spec.SpecAssembler;
 import dev.olli.domain.trace.TraceAssembler;
+import dev.olli.domain.verification.SpecVerifier;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Rebuilds the trace graph from the project's files and checks every v0 rule (REL-03, NFR-03). */
+/** Rebuilds the trace graph from the project's files and checks every rule (SPEC-05, REL-03, NFR-03). */
 public final class CheckProject {
 
     private final GlossarySource glossarySource;
@@ -28,6 +29,7 @@ public final class CheckProject {
         List<Finding> findings = new ArrayList<>();
         var glossaries = collect(GlossaryAssembler.assemble(collect(glossarySource.load(), findings)), findings);
         var specs = collect(SpecAssembler.assemble(collect(specSource.load(), findings), glossaries), findings);
+        findings.addAll(SpecVerifier.verify(specs.specs(), glossaries));
         var graph = collect(TraceAssembler.assemble(specs, collect(linkSource.load(), findings)), findings);
         return new CheckReport(graph, List.copyOf(findings));
     }

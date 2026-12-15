@@ -57,10 +57,10 @@ public final class SpecAssembler {
         });
         checkBusinessLayer(raw, id.get());
         Optional<CompiledLayer> compiled = compiledLayer(raw, id.get());
-        context.ifPresent(name -> checkVocabulary(raw, id.get(), name, compiled));
+        boolean usable = context.isPresent() && checkVocabulary(raw, id.get(), context.get(), compiled);
         if (context.isPresent() && owner.isPresent() && source.isPresent() && status.isPresent()) {
             specs.add(new Spec(id.get(), raw.title(), context.get(), owner.get(), status.get(), source.get(),
-                    raw.business(), compiled, raw.location()));
+                    raw.business(), compiled.filter(layer -> usable), raw.location()));
         }
     }
 
@@ -117,14 +117,16 @@ public final class SpecAssembler {
         }
     }
 
-    private void checkVocabulary(RawScenario raw, String id, String context, Optional<CompiledLayer> compiled) {
+    private boolean checkVocabulary(RawScenario raw, String id, String context, Optional<CompiledLayer> compiled) {
         Glossary glossary = glossaries.get(context);
         if (glossary == null) {
             error("SPEC-04", raw.location(), id + ": no glossary for context '" + context + "'");
-        } else {
-            compiled.ifPresent(layer -> problemsIn(layer, glossary).forEach(
-                    problem -> error("SPEC-04", at(raw, raw.compiled().getFirst().line()), id + ": " + problem)));
+            return false;
         }
+        List<String> problems = compiled.map(layer -> problemsIn(layer, glossary)).orElse(List.of());
+        problems.forEach(problem ->
+                error("SPEC-04", at(raw, raw.compiled().getFirst().line()), id + ": " + problem));
+        return problems.isEmpty();
     }
 
     /** Types only mean something once every word is known. */
