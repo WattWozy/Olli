@@ -6,6 +6,7 @@ import dev.olli.domain.finding.Finding;
 import dev.olli.domain.finding.Outcome;
 import dev.olli.domain.trace.CodeType;
 import dev.olli.domain.trace.DeclaredTypes;
+import dev.olli.domain.trace.TestCase;
 import dev.olli.domain.trace.TestType;
 import dev.olli.domain.trace.CodeType.Kind;
 import dev.olli.domain.trace.CodeType.Supertype;
@@ -72,6 +73,8 @@ class JavaDeclaredLinkSourceTest {
         assertThat(type.technicalReason()).isEmpty();
         assertThat(type.tests()).isEqualTo(3);
         assertThat(type.activeTests()).isEqualTo(2);
+        assertThat(type.cases()).containsExactly(new TestCase("one", 6, true), new TestCase("off", 7, false),
+                new TestCase("two", 9, true));
     }
 
     @Test
@@ -163,5 +166,11 @@ class JavaDeclaredLinkSourceTest {
                 org.assertj.core.groups.Tuple.tuple("a.X.I", Kind.INTERFACE),
                 org.assertj.core.groups.Tuple.tuple("a.X.R", Kind.CLASS),
                 org.assertj.core.groups.Tuple.tuple("a.X.E", Kind.CLASS));
+    }
+
+    @Test
+    void readsMethodNames() throws Exception {
+        assertThat(codeTypes("class X { X() {} public void run() {} private int help(int i) { return i; } }"))
+                .singleElement().satisfies(type -> assertThat(type.methods()).containsExactly("run", "help"));
     }
 }

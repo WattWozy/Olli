@@ -1,4 +1,4 @@
-package dev.olli.application.port;
+package dev.olli.application.port.out;
 
 import dev.olli.application.CheckReport;
 import dev.olli.domain.trace.TraceRow;

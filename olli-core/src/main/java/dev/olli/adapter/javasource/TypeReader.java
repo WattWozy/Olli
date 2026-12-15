@@ -21,6 +21,7 @@ import dev.olli.domain.finding.SourceLocation;
 import dev.olli.domain.trace.CodeType;
 import dev.olli.domain.trace.CodeType.Kind;
 import dev.olli.domain.trace.CodeType.Supertype;
+import dev.olli.domain.trace.TestCase;
 import dev.olli.domain.trace.TestType;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -50,7 +51,7 @@ final class TypeReader {
             rejectNestedSpecs(type, type.getNameAsString());
             return new TestType(name(type), location(type), specIds(type),
                     annotation(type, "TechnicalTest").map(found -> String.join("", literals(type, found))),
-                    countTests(type, true, false), countTests(type, true, true));
+                    testCases(type, true));
         }).toList();
     }
 
@@ -65,7 +66,8 @@ final class TypeReader {
 
     private void addCodeTypes(TypeDeclaration<?> type, List<CodeType> types) {
         types.add(new CodeType(name(type), location(type), specIds(type), annotation(type, "UseCase").isPresent(),
-                kind(type), supertypes(type)));
+                kind(type), supertypes(type),
+                type.getMethods().stream().map(MethodDeclaration::getNameAsString).toList()));
         for (BodyDeclaration<?> member : type.getMembers()) {
             if (member instanceof TypeDeclaration<?> nested) {
                 addCodeTypes(nested, types);
@@ -118,18 +120,19 @@ final class TypeReader {
         return annotation(type, "Spec").map(found -> literals(type, found));
     }
 
-    private static int countTests(TypeDeclaration<?> type, boolean enabled, boolean onlyActive) {
+    private static List<TestCase> testCases(TypeDeclaration<?> type, boolean enabled) {
         boolean active = enabled && !has(type, Set.of("Disabled"));
-        int count = 0;
+        List<TestCase> cases = new ArrayList<>();
         for (BodyDeclaration<?> member : type.getMembers()) {
             if (member instanceof TypeDeclaration<?> nested) {
-                count += countTests(nested, active, onlyActive);
-            } else if (member instanceof MethodDeclaration method && has(method, JUNIT_TESTS)
-                    && (!onlyActive || active && !has(method, Set.of("Disabled")))) {
-                count++;
+                cases.addAll(testCases(nested, active));
+            } else if (member instanceof MethodDeclaration method && has(method, JUNIT_TESTS)) {
+                cases.add(new TestCase(method.getNameAsString(),
+                        method.getName().getBegin().map(begin -> begin.line).orElse(1),
+                        active && !has(method, Set.of("Disabled"))));
             }
         }
-        return count;
+        return cases;
     }
 
     private void rejectNestedSpecs(TypeDeclaration<?> type, String path) {
@@ -137,7 +140,8 @@ final class TypeReader {
             if (member instanceof TypeDeclaration<?> nested) {
                 String nestedPath = path + "." + nested.getNameAsString();
                 annotation(nested, "Spec").ifPresent(found -> findings.add(Finding.error("REL-03",
-                        location(nested), nestedPath + ": @Spec is only allowed on a top-level type")));
+                        location(nested), nestedPath + ": @Spec is only allowed on a top-level type")
+                        .about(unit.getPackageDeclaration().map(p -> p.getNameAsString() + ".").orElse("") + path)));
                 rejectNestedSpecs(nested, nestedPath);
             }
         }
@@ -169,7 +173,7 @@ final class TypeReader {
                     literals.add(literal.asString());
                 } else {
                     findings.add(Finding.error("REL-03", location(type), type.getNameAsString() + ": @"
-                            + annotation.getName().getIdentifier() + " must use string literals"));
+                            + annotation.getName().getIdentifier() + " must use string literals").about(name(type)));
                 }
             }
         }

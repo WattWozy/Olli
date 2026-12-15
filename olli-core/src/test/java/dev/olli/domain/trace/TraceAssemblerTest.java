@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 class TraceAssemblerTest {
 
     private static final SourceLocation HERE = new SourceLocation("f", 1);
+    private static final List<TestCase> ONE_CASE = List.of(new TestCase("t", 1, true));
 
     private static SpecSet spec(SpecStatus status) {
         return new SpecSet(List.of(new Spec("INV-1", "T", "c", "o", status, "s",
@@ -27,11 +28,11 @@ class TraceAssemblerTest {
     }
 
     private static TestType group(String name, String... ids) {
-        return new TestType(name, HERE, Optional.of(List.of(ids)), Optional.empty(), 1, 1);
+        return new TestType(name, HERE, Optional.of(List.of(ids)), Optional.empty(), ONE_CASE);
     }
 
     private static CodeType useCase(String name, String... ids) {
-        return new CodeType(name, HERE, Optional.of(List.of(ids)), true, Kind.CLASS, List.of());
+        return new CodeType(name, HERE, Optional.of(List.of(ids)), true, Kind.CLASS, List.of(), List.of());
     }
 
     private static Outcome<TraceGraph> assemble(SpecStatus status, List<TestType> tests, List<CodeType> code) {
@@ -94,7 +95,7 @@ class TraceAssemblerTest {
 
     @Test
     void reportsOrphanTests() {
-        assertThat(messagesFor(new TestType("X", HERE, Optional.empty(), Optional.empty(), 1, 1)))
+        assertThat(messagesFor(new TestType("X", HERE, Optional.empty(), Optional.empty(), ONE_CASE)))
                 .containsExactly("orphan test: X has no spec ID");
         assertThat(messagesFor(group("X", "INV-9"))).containsExactly("orphan test: X refers to unknown spec INV-9");
     }
@@ -107,7 +108,7 @@ class TraceAssemblerTest {
 
     @Test
     void testGroupNeedsAnActiveTestCase() {
-        var empty = new TestType("T", HERE, Optional.of(List.of("INV-1")), Optional.empty(), 1, 0);
+        var empty = new TestType("T", HERE, Optional.of(List.of("INV-1")), Optional.empty(), List.of(new TestCase("t", 1, false)));
 
         assertThat(messages(assemble(SpecStatus.APPROVED, List.of(empty), List.of(useCase("U", "INV-1")))))
                 .containsExactly("test group T has no active test case");
@@ -115,19 +116,19 @@ class TraceAssemblerTest {
 
     @Test
     void ignoresHelperClasses() {
-        assertThat(messagesFor(new TestType("Helper", HERE, Optional.empty(), Optional.empty(), 0, 0))).isEmpty();
+        assertThat(messagesFor(new TestType("Helper", HERE, Optional.empty(), Optional.empty(), List.of()))).isEmpty();
     }
 
     @Test
     void listsTechnicalTestsAndRequiresAReason() {
-        var technical = new TestType("X", HERE, Optional.empty(), Optional.of("adapter"), 1, 1);
+        var technical = new TestType("X", HERE, Optional.empty(), Optional.of("adapter"), ONE_CASE);
         var outcome = assemble(SpecStatus.DRAFT, List.of(technical), List.of());
 
         assertThat(outcome.findings()).isEmpty();
         assertThat(outcome.value().technicalTests()).containsExactly(technical);
-        assertThat(messagesFor(new TestType("X", HERE, Optional.empty(), Optional.of(" "), 1, 1)))
+        assertThat(messagesFor(new TestType("X", HERE, Optional.empty(), Optional.of(" "), ONE_CASE)))
                 .containsExactly("X: @TechnicalTest needs a reason");
-        assertThat(messagesFor(new TestType("X", HERE, Optional.of(List.of("INV-1")), Optional.of("r"), 1, 1)))
+        assertThat(messagesFor(new TestType("X", HERE, Optional.of(List.of("INV-1")), Optional.of("r"), ONE_CASE)))
                 .containsExactly("X has both @Spec and @TechnicalTest");
     }
 
@@ -137,14 +138,14 @@ class TraceAssemblerTest {
         CodeType linked = useCase("U", "INV-1");
 
         assertThat(messages(assemble(SpecStatus.APPROVED, tests,
-                List.of(linked, new CodeType("X", HERE, Optional.empty(), true, Kind.CLASS, List.of())))))
+                List.of(linked, new CodeType("X", HERE, Optional.empty(), true, Kind.CLASS, List.of(), List.of())))))
                 .containsExactly("orphan use case: X has no spec ID");
         assertThat(messages(assemble(SpecStatus.APPROVED, tests, List.of(linked, useCase("X", "INV-9")))))
                 .containsExactly("orphan use case: X refers to unknown spec INV-9");
         assertThat(messages(assemble(SpecStatus.APPROVED, tests, List.of(linked, useCase("X")))))
                 .containsExactly("orphan use case: X has no spec ID");
         assertThat(messages(assemble(SpecStatus.APPROVED, tests,
-                List.of(linked, new CodeType("Plain", HERE, Optional.empty(), false, Kind.CLASS, List.of()))))).isEmpty();
+                List.of(linked, new CodeType("Plain", HERE, Optional.empty(), false, Kind.CLASS, List.of(), List.of()))))).isEmpty();
     }
 
     @Test
@@ -156,7 +157,7 @@ class TraceAssemblerTest {
     }
 
     private static CodeType plain(String name, Kind kind, Supertype... supertypes) {
-        return new CodeType(name, HERE, Optional.empty(), false, kind, List.of(supertypes));
+        return new CodeType(name, HERE, Optional.empty(), false, kind, List.of(supertypes), List.of());
     }
 
     private static Supertype implementing(String... candidates) {
@@ -180,7 +181,7 @@ class TraceAssemblerTest {
         assertThat(messagesForCode(plain("a.PayService", Kind.CLASS, implementing("a.port.in.Pay"))))
                 .as("port outside the code roots").hasSize(1);
         assertThat(messages(assemble(SpecStatus.APPROVED, List.of(group("T", "INV-1")), List.of(new CodeType("a.S", HERE,
-                Optional.of(List.of("INV-1")), false, Kind.CLASS, List.of(implementing("a.port.in.Pay")))))))
+                Optional.of(List.of("INV-1")), false, Kind.CLASS, List.of(implementing("a.port.in.Pay")), List.of())))))
                 .as("@Spec alone is not enough").hasSize(1);
     }
 
@@ -205,5 +206,25 @@ class TraceAssemblerTest {
                 plain("a.Loop", Kind.CLASS, extending("a.Loop")),
                 plain("a.Report", Kind.CLASS, implementing("a.report.index.X"))))
                 .isEmpty();
+    }
+
+    @Test
+    void keepsTypesThatBelongToNoSpec() {
+        var orphan = new TestType("X", HERE, Optional.empty(), Optional.empty(), ONE_CASE);
+        var helper = new TestType("Helper", HERE, Optional.empty(), Optional.empty(), List.of());
+        TraceGraph graph = assemble(SpecStatus.APPROVED, List.of(group("T", "INV-1"), orphan, helper),
+                List.of(useCase("U", "INV-1"), useCase("V", "INV-9"), plain("P", Kind.CLASS))).value();
+
+        assertThat(graph.orphanTests()).containsExactly(orphan);
+        assertThat(graph.orphanUseCases()).extracting(CodeType::name).containsExactly("V");
+    }
+
+    @Test
+    void findingsNameWhatTheyAreAbout() {
+        var outcome = assemble(SpecStatus.APPROVED, List.of(group("T1", "INV-1"), group("T2", "INV-1"),
+                group("X", "INV-9")), List.of(useCase("U", "INV-1")));
+
+        assertThat(outcome.findings()).extracting(Finding::subjects)
+                .containsExactly(List.of("X"), List.of("INV-1", "T1", "T2"));
     }
 }

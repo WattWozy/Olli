@@ -7,7 +7,7 @@ import com.github.javaparser.ParserConfiguration.LanguageLevel;
 import com.github.javaparser.Problem;
 import com.github.javaparser.ast.CompilationUnit;
 import dev.olli.adapter.SourceFiles;
-import dev.olli.application.port.DeclaredLinkSource;
+import dev.olli.application.port.out.DeclaredLinkSource;
 import dev.olli.domain.finding.Finding;
 import dev.olli.domain.finding.Outcome;
 import dev.olli.domain.finding.SourceLocation;

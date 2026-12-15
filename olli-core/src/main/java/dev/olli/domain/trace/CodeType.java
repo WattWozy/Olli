@@ -6,7 +6,7 @@ import java.util.Optional;
 
 /** A type in the code roots. It is a use case if it declares {@code @UseCase} or {@code @Spec}. */
 public record CodeType(String name, SourceLocation location, Optional<List<String>> specIds, boolean useCase,
-                       Kind kind, List<Supertype> supertypes) {
+                       Kind kind, List<Supertype> supertypes, List<String> methods) {
 
     /** CLASS covers everything that can be instantiated, including records and enums. */
     public enum Kind { CLASS, ABSTRACT_CLASS, INTERFACE }

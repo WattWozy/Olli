@@ -1,8 +1,8 @@
 package dev.olli.application;
 
-import dev.olli.application.port.DeclaredLinkSource;
-import dev.olli.application.port.GlossarySource;
-import dev.olli.application.port.SpecSource;
+import dev.olli.application.port.out.DeclaredLinkSource;
+import dev.olli.application.port.out.GlossarySource;
+import dev.olli.application.port.out.SpecSource;
 import dev.olli.domain.finding.Finding;
 import dev.olli.domain.finding.Outcome;
 import dev.olli.domain.glossary.GlossaryAssembler;
@@ -33,7 +33,7 @@ public final class CheckProject {
         findings.addAll(SpecVerifier.verify(specs.specs(), glossaries));
         var graph = collect(TraceAssembler.assemble(specs, collect(linkSource.load(), findings)), findings);
         findings.sort(Comparator.comparing(Finding::severity));
-        return new CheckReport(graph, List.copyOf(findings));
+        return new CheckReport(graph, glossaries, List.copyOf(findings));
     }
 
     private static <T> T collect(Outcome<T> outcome, List<Finding> findings) {

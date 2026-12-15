@@ -1,4 +1,4 @@
-package dev.olli.application.port;
+package dev.olli.application.port.out;
 
 /**
  * The only way to reach an AI model, local or remote (ADR 0017).

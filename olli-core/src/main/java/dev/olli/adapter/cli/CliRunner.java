@@ -2,7 +2,7 @@ package dev.olli.adapter.cli;
 
 import dev.olli.application.CheckProject;
 import dev.olli.application.CheckReport;
-import dev.olli.application.port.ReportSink;
+import dev.olli.application.port.out.ReportSink;
 import dev.olli.domain.trace.TraceRow;
 import java.io.PrintStream;
 import java.util.List;

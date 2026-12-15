@@ -7,7 +7,7 @@ import dev.olli.adapter.cli.UsageException;
 import dev.olli.adapter.report.ConsoleReportSink;
 import dev.olli.adapter.report.JsonReportSink;
 import dev.olli.application.CheckProject;
-import dev.olli.application.port.ReportSink;
+import dev.olli.application.port.out.ReportSink;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.io.UncheckedIOException;

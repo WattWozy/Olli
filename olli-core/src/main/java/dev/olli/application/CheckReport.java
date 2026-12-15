@@ -2,10 +2,12 @@ package dev.olli.application;
 
 import dev.olli.domain.finding.Finding;
 import dev.olli.domain.finding.Severity;
+import dev.olli.domain.glossary.Glossary;
 import dev.olli.domain.trace.TraceGraph;
 import java.util.List;
+import java.util.Map;
 
-public record CheckReport(TraceGraph graph, List<Finding> findings) {
+public record CheckReport(TraceGraph graph, Map<String, Glossary> glossaries, List<Finding> findings) {
 
     public long errors() {
         return count(Severity.ERROR);

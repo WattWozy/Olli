@@ -76,9 +76,10 @@ public final class SpecVerifier {
                 String names = later.spec().id() + " contradicts " + earlier.spec().id() + " on " + first.target();
                 switch (solve(later, new Condition.And(overlap, different(first, second)))) {
                     case Satisfiable(var example) -> findings.add(new Finding(severity(earlier, later), "SPEC-05",
-                            later.spec().location(), names + ", " + describe(example)));
+                            later.spec().location(), names + ", " + describe(example))
+                            .about(List.of(later.spec().id(), earlier.spec().id())));
                     case Undecided() -> findings.add(Finding.warning("SPEC-05", later.spec().location(),
-                            "cannot decide whether " + names));
+                            "cannot decide whether " + names).about(List.of(later.spec().id(), earlier.spec().id())));
                     case Unsatisfiable() -> { }
                 }
             }
@@ -89,7 +90,7 @@ public final class SpecVerifier {
     private boolean canApply(Rule rule) {
         if (solve(rule, rule.layer().given()) instanceof Unsatisfiable) {
             findings.add(Finding.warning("SPEC-06", rule.spec().location(),
-                    rule.spec().id() + " can never apply: its Given is always false"));
+                    rule.spec().id() + " can never apply: its Given is always false").about(rule.spec().id()));
             return false;
         }
         return true;
@@ -105,7 +106,8 @@ public final class SpecVerifier {
 
     private void reportRedundant(Rule rule, Rule because) {
         findings.add(Finding.warning("SPEC-06", rule.spec().location(),
-                rule.spec().id() + " is redundant: " + because.spec().id() + " already implies it"));
+                rule.spec().id() + " is redundant: " + because.spec().id() + " already implies it")
+                .about(rule.spec().id()));
     }
 
     /** Whether the general rule applies whenever the special one does, with at least the same outcome. */

@@ -1,7 +1,7 @@
 package dev.olli.adapter.report;
 
 import dev.olli.application.CheckReport;
-import dev.olli.application.port.ReportSink;
+import dev.olli.application.port.out.ReportSink;
 import dev.olli.domain.finding.Finding;
 import dev.olli.domain.trace.CodeType;
 import dev.olli.domain.trace.TestType;

@@ -24,11 +24,33 @@ public final class TraceAssembler {
 
     public static Outcome<TraceGraph> assemble(SpecSet specs, DeclaredTypes types) {
         var assembler = new TraceAssembler(specs);
-        types.tests().forEach(assembler::addTest);
-        types.code().forEach(assembler::addCode);
+        types.tests().forEach(test -> assembler.tagged(test.name(), () -> assembler.addTest(test)));
+        types.code().forEach(type -> assembler.tagged(type.name(), () -> assembler.addCode(type)));
         assembler.checkInputPorts(types.code());
         List<TraceRow> rows = specs.specs().stream().map(assembler::row).toList();
-        return new Outcome<>(new TraceGraph(rows, List.copyOf(assembler.technicalTests)), assembler.findings);
+        return new Outcome<>(new TraceGraph(rows, List.copyOf(assembler.technicalTests),
+                assembler.orphanTests(types.tests(), rows), orphanUseCases(types.code(), rows)), assembler.findings);
+    }
+
+    private List<TestType> orphanTests(List<TestType> tests, List<TraceRow> rows) {
+        return tests.stream()
+                .filter(test -> test.tests() > 0 || test.specIds().isPresent() || test.technicalReason().isPresent())
+                .filter(test -> !technicalTests.contains(test))
+                .filter(test -> rows.stream().noneMatch(row -> row.testGroups().contains(test))).toList();
+    }
+
+    private static List<CodeType> orphanUseCases(List<CodeType> code, List<TraceRow> rows) {
+        InputPorts ports = new InputPorts(code);
+        return code.stream()
+                .filter(type -> type.useCase() || type.specIds().isPresent() || ports.implementedBy(type).isPresent())
+                .filter(type -> rows.stream().noneMatch(row -> row.useCases().contains(type))).toList();
+    }
+
+    /** Marks the findings of a step as being about one subject. */
+    private void tagged(String subject, Runnable step) {
+        int before = findings.size();
+        step.run();
+        findings.subList(before, findings.size()).replaceAll(finding -> finding.about(subject));
     }
 
     private void addTest(TestType test) {
@@ -79,8 +101,8 @@ public final class TraceAssembler {
     private void checkInputPorts(List<CodeType> code) {
         InputPorts ports = new InputPorts(code);
         code.stream().filter(type -> !type.useCase()).forEach(type -> ports.implementedBy(type).ifPresent(
-                port -> error("REL-03", type.location(),
-                        type.name() + " implements input port " + port + " but has no @UseCase")));
+                port -> tagged(type.name(), () -> error("REL-03", type.location(),
+                        type.name() + " implements input port " + port + " but has no @UseCase"))));
     }
 
     private TraceRow row(Spec spec) {
@@ -100,16 +122,19 @@ public final class TraceAssembler {
 
     private void requireExactlyOne(Spec spec, String requirement, String kind, List<String> names) {
         if (names.isEmpty()) {
-            error(requirement, spec.location(), "orphan spec: " + spec.id() + " has no " + kind);
+            tagged(spec.id(), () ->
+                    error(requirement, spec.location(), "orphan spec: " + spec.id() + " has no " + kind));
         } else if (names.size() > 1) {
-            error(requirement, spec.location(), spec.id() + " has more than one " + kind + ": "
-                    + String.join(", ", names));
+            List<String> subjects = new ArrayList<>(List.of(spec.id()));
+            subjects.addAll(names);
+            findings.add(Finding.error(requirement, spec.location(), spec.id() + " has more than one " + kind + ": "
+                    + String.join(", ", names)).about(subjects));
         }
     }
 
     private void warnNotApproved(Spec spec, String requirement, SourceLocation location, String name) {
         findings.add(Finding.warning(requirement, location,
-                name + " is linked to " + spec.status().label() + " spec " + spec.id()));
+                name + " is linked to " + spec.status().label() + " spec " + spec.id()).about(name));
     }
 
     private void error(String requirement, SourceLocation location, String message) {

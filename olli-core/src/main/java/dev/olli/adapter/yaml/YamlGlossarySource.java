@@ -1,7 +1,7 @@
 package dev.olli.adapter.yaml;
 
 import dev.olli.adapter.SourceFiles;
-import dev.olli.application.port.GlossarySource;
+import dev.olli.application.port.out.GlossarySource;
 import dev.olli.domain.finding.Finding;
 import dev.olli.domain.finding.Outcome;
 import dev.olli.domain.finding.SourceLocation;

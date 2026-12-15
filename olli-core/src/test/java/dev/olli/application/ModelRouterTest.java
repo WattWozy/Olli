@@ -3,7 +3,7 @@ package dev.olli.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import dev.olli.application.port.ModelProvider;
+import dev.olli.application.port.out.ModelProvider;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;

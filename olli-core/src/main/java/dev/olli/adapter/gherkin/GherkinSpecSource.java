@@ -1,7 +1,7 @@
 package dev.olli.adapter.gherkin;
 
 import dev.olli.adapter.SourceFiles;
-import dev.olli.application.port.SpecSource;
+import dev.olli.application.port.out.SpecSource;
 import dev.olli.domain.finding.Finding;
 import dev.olli.domain.finding.Outcome;
 import dev.olli.domain.finding.SourceLocation;

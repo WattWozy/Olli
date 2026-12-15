@@ -1,6 +1,6 @@
 package dev.olli.application;
 
-import dev.olli.application.port.ModelProvider;
+import dev.olli.application.port.out.ModelProvider;
 import java.util.List;
 import java.util.Map;
 

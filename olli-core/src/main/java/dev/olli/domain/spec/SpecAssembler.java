@@ -44,22 +44,28 @@ public final class SpecAssembler {
         if (id.isEmpty()) {
             return;
         }
-        Metadata metadata = new Metadata(raw, id.get());
+        int before = findings.size();
+        addSpec(raw, id.get());
+        findings.subList(before, findings.size()).replaceAll(finding -> finding.about(id.get()));
+    }
+
+    private void addSpec(RawScenario raw, String id) {
+        Metadata metadata = new Metadata(raw, id);
         Optional<String> context = metadata.required("context");
         Optional<String> owner = metadata.required("owner");
         Optional<String> source = metadata.required("source");
         Optional<SpecStatus> status = metadata.required("status").flatMap(name -> {
             Optional<SpecStatus> parsed = SpecStatus.parse(name);
             if (parsed.isEmpty()) {
-                error("SPEC-02", raw.location(), id.get() + ": invalid status '" + name + "'");
+                error("SPEC-02", raw.location(), id + ": invalid status '" + name + "'");
             }
             return parsed;
         });
-        checkBusinessLayer(raw, id.get());
-        Optional<CompiledLayer> compiled = compiledLayer(raw, id.get());
-        boolean usable = context.isPresent() && checkVocabulary(raw, id.get(), context.get(), compiled);
+        checkBusinessLayer(raw, id);
+        Optional<CompiledLayer> compiled = compiledLayer(raw, id);
+        boolean usable = context.isPresent() && checkVocabulary(raw, id, context.get(), compiled);
         if (context.isPresent() && owner.isPresent() && source.isPresent() && status.isPresent()) {
-            specs.add(new Spec(id.get(), raw.title(), context.get(), owner.get(), status.get(), source.get(),
+            specs.add(new Spec(id, raw.title(), context.get(), owner.get(), status.get(), source.get(),
                     raw.business(), compiled.filter(layer -> usable), raw.location()));
         }
     }
