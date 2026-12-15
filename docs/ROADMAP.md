@@ -19,6 +19,8 @@ Spec files, glossary, trace graph, CI invariants.
 - CODE-04, CODE-05, CODE-06 (coverage-derived mapping, orphan/overlap reports)
 - TEST-05, TEST-06 (red-first, mutation gate)
 - REL-01 (queries needing coverage and mutation data)
+- Done: UI-01 to UI-05 (read-only web UI on declared links)
+- UI-06 (hover links, after CODE-04)
 - First fixture for SPEC-05: `specs/example/fixtures/contradiction/`
 
 ## v2: Local generation

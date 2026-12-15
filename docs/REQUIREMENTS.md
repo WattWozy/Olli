@@ -93,3 +93,11 @@ Each requirement has a stable ID. Key behaviours are written in Given/When/Then,
 - **NFR-02** First target stack: Java + Spring Boot, hexagonal architecture.
 - **NFR-03** Everything is files in git; no proprietary database is the source of truth.
 - **NFR-04** Non-functional specs (latency, security...) are a separate spec type, mapped to adapter tests and ARX rules, not to use cases.
+
+## 8. Web UI
+- **UI-01** A read-only view of the trace graph, started with `olli serve`. Three columns: Spec → Tests → Code, each with a search box, a result list and the detail of the selected item.
+- **UI-02** Any column can be the starting point. Selecting an item filters the other columns to linked items, in both directions. The selection is part of the URL.
+- **UI-03** Specs are found by business text, title and glossary synonyms; tests by group and case name; code by class and method name.
+- **UI-04** Titles for people come first, IDs second. Badges show health: ● ok, ▲ problem, ○ draft or deprecated.
+- **UI-05** A status drawer shows what `olli check` reports: contradictions, orphans and other results.
+- **UI-06** (v1, needs CODE-04) Hovering a Then step highlights the matching assertion and the covered code lines.

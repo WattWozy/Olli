@@ -20,6 +20,7 @@
   <modules>
     <module>olli-annotations</module>
     <module>olli-core</module>
+    <module>olli-web</module>
     <module>examples/invoicing</module>
   </modules>
 
@@ -28,6 +29,8 @@
     <gherkin.version>43.1.1</gherkin.version>
     <javaparser.version>3.28.2</javaparser.version>
     <archunit.version>1.5.1</archunit.version>
+    <htmx.version>2.0.11</htmx.version>
+    <jsoup.version>1.24.1</jsoup.version>
     <jacoco.version>0.8.16</jacoco.version>
   </properties>
 
@@ -37,6 +40,21 @@
         <groupId>dev.olli</groupId>
         <artifactId>olli-annotations</artifactId>
         <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>dev.olli</groupId>
+        <artifactId>olli-core</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.webjars.npm</groupId>
+        <artifactId>htmx.org</artifactId>
+        <version>${htmx.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.jsoup</groupId>
+        <artifactId>jsoup</artifactId>
+        <version>${jsoup.version}</version>
       </dependency>
       <dependency>
         <groupId>io.cucumber</groupId>

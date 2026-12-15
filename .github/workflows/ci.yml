@@ -22,4 +22,4 @@ jobs:
       - name: Build, test and check coverage
         run: mvn -B verify
       - name: Check the trace graph
-        run: java -jar olli-core/target/olli-core-*.jar check --project examples/invoicing
+        run: java -jar olli-web/target/olli.jar check --project examples/invoicing

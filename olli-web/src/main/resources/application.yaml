@@ -1,0 +1,6 @@
+server:
+  # The page shows source code, so it is only reachable from this machine.
+  address: 127.0.0.1
+logging:
+  level:
+    root: "OFF"

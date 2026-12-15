@@ -1,0 +1,81 @@
+<!--/* What changes with every selection and search. Each part is swapped by its id, see page.html. */-->
+<th:block xmlns:th="http://www.thymeleaf.org">
+<div id="path" th:fragment="path" th:attr="data-slide=${state.slide()}">
+  <input type="hidden" name="select" form="search" th:each="selection : ${state.selectParameters()}" th:value="${selection}">
+</div>
+
+<p id="notice" role="status" th:fragment="notice"><span th:each="selection : ${missing}"
+   th:text="|${selection.id} no longer exists.|"></span></p>
+
+<p id="clear" th:fragment="clear"><a th:unless="${state.path.isEmpty()}" th:href="${state.cleared().url()}">Clear selection</a></p>
+
+<th:block th:each="column : ${columns}">
+<div th:replace="~{:: list(${column})}"></div>
+<div th:replace="~{:: detail(${column})}"></div>
+</th:block>
+</th:block>
+
+<th:block th:remove="all">
+<div th:fragment="list(column)" th:id="|list-${column.name}|">
+  <ul th:unless="${column.view.items.isEmpty()}">
+    <li th:each="item : ${column.view.items}"
+        th:with="open=${column.view.shown != null and column.view.shown.id == item.id}">
+      <a th:id="|item-${column.name}-${item.id}|" th:href="${state.select(column.column, item.id).url()}"
+         th:attr="aria-current=${item.selected ? 'true' : null}" th:classappend="${open ? 'open' : ''}">
+        <span th:replace="~{:: badge(${item.health.name()})}"></span>
+        <span class="title" th:text="${item.title}"></span>
+        <span class="id" th:if="${column.name != 'code' and !item.specIds.isEmpty()}"
+              th:text="${#strings.listJoin(item.specIds, ', ')}"></span>
+        <span class="id" th:if="${column.name == 'code'}"
+              th:text="|→ ${item.specIds.size()} ${item.specIds.size() == 1 ? 'spec' : 'specs'}|"></span>
+      </a>
+    </li>
+  </ul>
+  <p class="empty" th:if="${column.view.items.isEmpty()}" th:text="${column.empty}"></p>
+</div>
+
+<span th:fragment="badge(health)" class="badge" role="img"
+      th:classappend="${#strings.toLowerCase(health)}"
+      th:with="label=${health == 'OK' ? 'ok' : (health == 'PROBLEM' ? 'problem' : 'draft or deprecated')}"
+      th:attr="aria-label=${label}, title=${label}"
+      th:text="${health == 'OK' ? '●' : (health == 'PROBLEM' ? '▲' : '○')}"></span>
+
+<article th:fragment="detail(column)" th:id="|detail-${column.name}|">
+  <p class="empty" th:if="${column.view.shown == null}">Select an item to see it here.</p>
+  <th:block th:unless="${column.view.shown == null}" th:with="item=${column.view.shown}, detail=${column.view.detail}">
+    <h3 th:text="${item.title}"></h3>
+    <ul class="notes" th:classappend="${item.health.name() == 'PROBLEM' ? 'problems' : ''}"
+        th:unless="${column.view.problems.isEmpty()}">
+      <li th:each="problem : ${column.view.problems}" th:text="${problem}"></li>
+    </ul>
+
+    <th:block th:if="${column.name == 'spec'}">
+      <dl class="steps">
+        <dt>Given</dt><dd th:each="step : ${detail.given}" th:text="${step}"></dd>
+        <dt>When</dt><dd th:each="step : ${detail.when}" th:text="${step}"></dd>
+        <dt>Then</dt>
+        <!--/* Extension point (ADR 0031): data-links will name the lines to highlight, e.g. "test:17 code:42". */-->
+        <dd th:each="step, index : ${detail.then}" th:text="${step.text}"
+            th:attr="data-step=${index.index}" data-links=""
+            th:attrappend="data-links=${#strings.listJoin(step.links.![column.name().toLowerCase() + ':' + line], ' ')}"></dd>
+      </dl>
+      <p class="meta" th:text="|${item.id} · ${detail.status} · ${detail.context} · owner ${detail.owner} · from ${detail.source}|"></p>
+      <p class="meta" th:text="${detail.location}"></p>
+    </th:block>
+
+    <th:block th:if="${column.name == 'test'}">
+      <p class="meta" th:if="${detail.technicalReason != null}" th:text="|Needs no spec: ${detail.technicalReason}|"></p>
+      <ul class="cases">
+        <li th:each="case : ${detail.cases}"><a th:href="|#test-line-${case.line}|" th:text="${case.title}"></a>
+          <small th:unless="${case.active}">disabled</small></li>
+      </ul>
+    </th:block>
+
+    <th:block th:if="${column.name != 'spec'}">
+      <p class="meta" th:text="${detail.location}"></p>
+      <ol class="source"><li th:each="line, index : ${detail.source}" th:id="|${column.name}-line-${index.count}|"
+          th:text="${line}"></li></ol>
+    </th:block>
+  </th:block>
+</article>
+</th:block>

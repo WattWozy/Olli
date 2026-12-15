@@ -1,0 +1,4 @@
+olli:
+  spec-roots: [specs]
+  test-roots: [test]
+  code-roots: [code]

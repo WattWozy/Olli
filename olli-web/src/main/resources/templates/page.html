@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="htmx-config"
+        content='{"historyCacheSize": 0, "scrollIntoViewOnBoost": false, "includeIndicatorStyles": false, "allowEval": false}'>
+  <title>Olli</title>
+  <link rel="stylesheet" href="/olli.css">
+  <script src="/webjars/htmx.org/dist/htmx.min.js" defer></script>
+  <script src="/olli.js" defer></script>
+</head>
+<!--/* Search fields, scroll containers and the drawer stay in place, so typing and scroll position survive. */-->
+<body hx-boost="true" hx-swap="none" hx-sync="this:replace"
+      hx-select-oob="#path,#notice,#clear,#list-spec,#detail-spec,#list-test,#detail-test,#list-code,#detail-code">
+<header>
+  <h1>Olli</h1>
+  <nav class="jump" aria-label="Columns" hx-boost="false">
+    <a th:each="column : ${columns}" th:href="|#column-${column.name}|" th:text="${column.heading}"></a>
+  </nav>
+  <p id="notice" role="status" th:replace="~{parts :: notice}"></p>
+  <p id="clear" th:replace="~{parts :: clear}"></p>
+</header>
+
+<form id="search" action="/" method="get" hx-boost="false">
+  <div id="path" th:replace="~{parts :: path}"></div>
+</form>
+
+<main id="columns">
+  <section class="column" th:each="column : ${columns}" th:id="|column-${column.name}|"
+           th:attr="aria-labelledby=|heading-${column.name}|">
+    <div class="search" data-part="search">
+      <h2 th:id="|heading-${column.name}|" th:text="${column.heading}"></h2>
+      <input type="search" form="search" autocomplete="off" spellcheck="false"
+             th:id="|search-${column.name}|" th:name="${column.searchName}" th:value="${column.view.search}"
+             th:placeholder="${column.placeholder}" th:attr="aria-label=${column.placeholder}"
+             hx-get="/" hx-trigger="input changed delay:200ms, search" hx-include="[form=search], #search">
+    </div>
+    <div class="list" data-part="list">
+      <div th:replace="~{parts :: list(${column})}"></div>
+    </div>
+    <div class="detail" data-part="detail">
+      <div th:replace="~{parts :: detail(${column})}"></div>
+    </div>
+  </section>
+</main>
+
+<details id="drawer" th:object="${status}">
+  <summary>
+    <span class="badge" th:classappend="*{passed ? 'ok' : 'problem'}" aria-hidden="true" th:text="*{passed ? '●' : '▲'}"></span>
+    <strong th:text="*{passed ? 'Check passed' : 'Check failed'}"></strong>
+    <span th:text="|*{errors} *{errors == 1 ? 'error' : 'errors'}, *{warnings} *{warnings == 1 ? 'warning' : 'warnings'}, *{hints} *{hints == 1 ? 'hint' : 'hints'}|"></span>
+  </summary>
+  <div class="groups">
+    <section th:each="group : *{groups}" th:class="${#strings.toLowerCase(group.kind.name())}"
+             th:with="heading=${ {'CONTRADICTIONS': 'Contradictions', 'ORPHANS': 'Orphans and links', 'OTHER': 'Other checks'} }">
+      <h3 th:text="${heading[group.kind.name()]}"></h3>
+      <ul>
+        <li th:each="problem : ${group.problems}">
+          <span class="severity" th:classappend="${#strings.toLowerCase(problem.severity)}"
+                th:text="${#strings.toLowerCase(problem.severity)}"></span>
+          <span th:text="${problem.message}"></span>
+          <a th:each="item : ${problem.about}" th:href="${only.select(item.column, item.id).url()}"
+             th:text="|Show ${item.id.substring(item.id.lastIndexOf('.') + 1)}|"></a>
+          <small th:text="|${problem.requirement} · ${problem.location}|"></small>
+        </li>
+      </ul>
+    </section>
+    <p th:if="*{groups.isEmpty()}">Nothing to report.</p>
+  </div>
+</details>
+</body>
+</html>

@@ -23,7 +23,7 @@ import org.springframework.context.annotation.Lazy;
 /** Wires ports to adapters. */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(OlliProperties.class)
-class OlliConfiguration {
+public class OlliConfiguration {
 
     @Bean
     GlossarySource glossarySource(ProjectDirectory project, OlliProperties properties) {

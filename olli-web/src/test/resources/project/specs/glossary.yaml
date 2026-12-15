@@ -1,0 +1,14 @@
+context: invoicing
+terms:
+  invoice.status:
+    type: enum
+    values: [ISSUED, PAID, DISPUTED]
+    synonyms:
+      PAID: ["settled", "cleared"]
+      DISPUTED: ["contested"]
+    domain: Invoice.status
+  invoice.fees: {type: money, synonyms: ["surcharge"], domain: Invoice.fees}
+  invoice.reminded: {type: boolean, synonyms: ["reminder sent"], domain: Invoice.reminded}
+events:
+  billing.run: {synonyms: ["end-of-month run"], domain: MonthlyBillingUseCase}
+  invoice.due: {synonyms: ["due date"], domain: SendReminderUseCase}

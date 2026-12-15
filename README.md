@@ -15,11 +15,12 @@ Needs Java 25 and Maven.
 
 ```sh
 mvn verify
-java -jar olli-core/target/olli-core-0.1.0-SNAPSHOT.jar check --project examples/invoicing
-java -jar olli-core/target/olli-core-0.1.0-SNAPSHOT.jar trace INV-012 --project examples/invoicing
+java -jar olli-web/target/olli.jar check --project examples/invoicing
+java -jar olli-web/target/olli.jar trace INV-012 --project examples/invoicing
+java -jar olli-web/target/olli.jar serve --project examples/invoicing
 ```
 
-`check` exits with 1 when a rule is broken, so it can run in CI. Add `--format json` for machine-readable output. `trace` takes a spec ID or a class name.
+`check` exits with 1 when a rule is broken, so it can run in CI. Add `--format json` for machine-readable output. `trace` takes a spec ID or a class name. `serve` opens the web UI on http://localhost:8080 (`--port` picks another); reload the page to see changed files.
 
 A managed project needs an `olli.yaml` (see `examples/invoicing/olli.yaml`) and the annotations from `olli-annotations`.
 
