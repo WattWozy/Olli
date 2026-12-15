@@ -130,4 +130,12 @@ class SpecAssemblerTest {
         assertThat(messages(assemble(raw(TAGS, BUSINESS, List.of(block("client.vip = true"))))))
                 .containsExactly("INV-1: undefined term: client.vip");
     }
+
+    @Test
+    void reportsTypeProblemsOnceTheVocabularyIsRight() {
+        assertThat(messages(assemble(raw(TAGS, BUSINESS, List.of(block("a = true"))))))
+                .containsExactly("INV-1: type mismatch: cannot compare a (integer) with true (boolean)");
+        assertThat(messages(assemble(raw(TAGS, BUSINESS, List.of(block("a = true AND b = 1"))))))
+                .containsExactly("INV-1: undefined term: b");
+    }
 }

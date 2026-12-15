@@ -126,6 +126,12 @@ class OlliAcceptanceTest {
     }
 
     @Test
+    void failsOnTypeMismatch() throws IOException {
+        replace(SPEC, "days_since(invoice.issued_at) > 30", "invoice.issued_at > 30");
+        assertFailsWith("type mismatch: cannot compare invoice.issued_at (date) with 30 (number)");
+    }
+
+    @Test
     void listsTechnicalTests() throws IOException {
         Files.writeString(project.resolve("src/test/java/RepoTest.java"), """
                 import dev.olli.annotations.TechnicalTest;

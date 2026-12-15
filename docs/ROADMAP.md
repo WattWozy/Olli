@@ -14,6 +14,7 @@ Spec files, glossary, trace graph, CI invariants.
 **Done when:** a hand-written spec + test group + use case is parsed, linked in the trace graph, and CI fails on orphan specs/tests/use cases.
 
 ## v1: Verification
+- Done: predicate type checking (ADR 0025), needed by SPEC-05
 - SPEC-05, SPEC-06, SPEC-07 (contradiction, redundancy, completeness on predicates)
 - CODE-04, CODE-05, CODE-06 (coverage-derived mapping, orphan/overlap reports)
 - TEST-05, TEST-06 (red-first, mutation gate)

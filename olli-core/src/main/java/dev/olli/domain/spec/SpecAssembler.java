@@ -7,6 +7,7 @@ import dev.olli.domain.glossary.Glossary;
 import dev.olli.domain.predicate.CompiledLayer;
 import dev.olli.domain.predicate.CompiledLayerParser;
 import dev.olli.domain.predicate.PredicateSyntaxException;
+import dev.olli.domain.predicate.TypeChecker;
 import dev.olli.domain.predicate.Vocabulary;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -121,9 +122,17 @@ public final class SpecAssembler {
         if (glossary == null) {
             error("SPEC-04", raw.location(), id + ": no glossary for context '" + context + "'");
         } else {
-            compiled.ifPresent(layer -> new Vocabulary(glossary).problemsIn(layer).forEach(
+            compiled.ifPresent(layer -> problemsIn(layer, glossary).forEach(
                     problem -> error("SPEC-04", at(raw, raw.compiled().getFirst().line()), id + ": " + problem)));
         }
+    }
+
+    /** Types only mean something once every word is known. */
+    private static List<String> problemsIn(CompiledLayer layer, Glossary glossary) {
+        List<String> unknown = new Vocabulary(glossary).problemsIn(layer);
+        return unknown.isEmpty()
+                ? new TypeChecker(glossary).problemsIn(layer).stream().map(problem -> "type mismatch: " + problem).toList()
+                : unknown;
     }
 
     private static SourceLocation at(RawScenario raw, int line) {

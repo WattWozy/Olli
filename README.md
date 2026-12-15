@@ -24,4 +24,4 @@ java -jar olli-core/target/olli-core-0.1.0-SNAPSHOT.jar trace INV-012 --project 
 A managed project needs an `olli.yaml` (see `examples/invoicing/olli.yaml`) and the annotations from `olli-annotations`.
 
 ## Status
-v0 is done: deterministic checks, no AI. Next is v1 in `docs/ROADMAP.md`.
+v0 is done: deterministic checks, no AI. v1 has started with predicate type checking; see `docs/ROADMAP.md`.
