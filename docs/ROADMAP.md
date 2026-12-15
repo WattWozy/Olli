@@ -2,12 +2,14 @@
 
 The AI comes last: the trace graph is what makes the AI safe.
 
+**Cross-cutting:** CORE-* and NFR-* apply to every phase, so they are not listed per phase.
+
 ## v0: Deterministic core (no AI)
 Spec files, glossary, trace graph, CI invariants.
 - SPEC-01, SPEC-02, SPEC-03 (format only), SPEC-04
 - GLOS-01, GLOS-02
-- TEST-01, CODE-01
-- REL-01, REL-03
+- TEST-01 (includes the former TEST-02), CODE-01
+- REL-01 (declared links only: spec ↔ test group ↔ use case), REL-03
 
 **Done when:** a hand-written spec + test group + use case is parsed, linked in the trace graph, and CI fails on orphan specs/tests/use cases.
 
@@ -15,6 +17,8 @@ Spec files, glossary, trace graph, CI invariants.
 - SPEC-05, SPEC-06, SPEC-07 (contradiction, redundancy, completeness on predicates)
 - CODE-04, CODE-05, CODE-06 (coverage-derived mapping, orphan/overlap reports)
 - TEST-05, TEST-06 (red-first, mutation gate)
+- REL-01 (queries needing coverage and mutation data)
+- First fixture for SPEC-05: `specs/example/fixtures/contradiction/`
 
 ## v2: Local generation
 - TEST-03, TEST-04, TEST-07 (blind test generation + review)

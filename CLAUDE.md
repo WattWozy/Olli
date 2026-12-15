@@ -5,7 +5,7 @@ A coding autopilot built on **requirements traceability**. Every system it manag
 
 | Spec (business) | Test | Code |
 |---|---|---|
-| Given/When/Then, natural language + compiled predicates | One test group per spec | Use case per spec, hexagonal architecture |
+| Given/When/Then, natural language + compiled predicates | One test group per spec | One use case per spec (a use case may implement several), hexagonal architecture |
 
 A **trace graph** links the columns. The trace graph is the product; AI models are workers operating on it.
 
@@ -27,7 +27,7 @@ Read before working:
 ## Tech stack
 - Java 21, Spring Boot, hexagonal architecture (ports & adapters)
 - TDD: write the failing test first, every time
-- Architecture enforced with ARX (domain has no infra deps; adapters hold no business logic)
+- Architecture enforced with ARX, our own tool, behind the `ArchitectureGate` port; ArchUnit is the temporary adapter (D-009). Rules: domain has no infra deps; adapters hold no business logic
 - Everything is files in git; no database is the source of truth
 
 ## Working conventions

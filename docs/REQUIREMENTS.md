@@ -7,7 +7,7 @@ Each requirement has a stable ID. Key behaviours are written in Given/When/Then,
 - **CORE-02** Precedence is **Spec > Test > Code**. When columns disagree, the lower column is fixed, unless the higher one changed.
 
 ## 1. Spec column
-- **SPEC-01** Specs are plain-text Given/When/Then files, versioned in git; each scenario has a stable ID (e.g. `INV-012`).
+- **SPEC-01** Specs are plain-text Given/When/Then files, versioned in git; each scenario has a stable ID (e.g. `INV-012`). **One spec = one scenario** (D-008).
 - **SPEC-02** Each spec carries metadata: owner, status (`draft | approved | deprecated`), bounded context, source (conversation/meeting reference).
 - **SPEC-03** **Dual layer.** Each scenario stores:
   - the **business layer**: natural language, read and signed off by humans;
@@ -44,14 +44,14 @@ Each requirement has a stable ID. Key behaviours are written in Given/When/Then,
 - **GLOS-04** Glossary changes go through the same approval gate as specs, and trigger impact analysis on every spec using the changed term.
 
 ## 3. Test column
-- **TEST-01** Each approved spec has **exactly one test group**, tagged with the spec ID.
+- **TEST-01** Each approved spec has **exactly one test group**, tagged with the spec ID. A test group holds one or more test cases for its scenario.
   ```gherkin
   Scenario: Orphan test
     Given a test group with no spec ID
     When CI runs
     Then the build fails with "orphan test"
   ```
-- **TEST-02** Each scenario maps to at least one test case.
+- **TEST-02** *Retired: merged into TEST-01 (D-008). ID not reused.*
 - **TEST-03** **Blind generation.** The test generator sees the spec, the glossary and port interfaces only, never the implementation.
 - **TEST-04** Tests target **use-case ports** (application layer), not adapters or internals.
 - **TEST-05** **Red first.** A new or regenerated test group must fail against the current code before any code generation starts. A test that passes against nothing is rejected.
@@ -59,15 +59,15 @@ Each requirement has a stable ID. Key behaviours are written in Given/When/Then,
 - **TEST-07** A reviewer model (Sonnet) checks spec ↔ test fidelity. Its verdict is advisory and logged; it never blocks on its own.
 
 ## 4. Code column
-- **CODE-01** One use case per spec in the application layer, linked by annotation (e.g. `@Spec("INV-012")`).
-- **CODE-02** **ARX rules are hard gates.** Violation → candidate rejected, regardless of test results.
+- **CODE-01** Every spec is implemented by exactly one use case; a use case may implement several specs. Use cases live in the application layer and are linked by annotation (e.g. `@Spec("INV-012")`).
+- **CODE-02** **ARX rules are hard gates.** Violation → candidate rejected, regardless of test results. Checked through the `ArchitectureGate` port (D-009).
 - **CODE-03** **Row-scoped generation.** Code generator context = one row: spec, test group, ports, glossary, ARX rules.
 - **CODE-04** **Derived mapping.** Each test group runs with coverage; executed lines form that spec's code footprint, stored in the trace graph.
 - **CODE-05** **Orphan code report.** Code exercised by no spec's tests is listed (dead or undocumented behaviour).
 - **CODE-06** **Overlap report.** Code exercised by several specs is listed; if their assertions conflict, it is flagged as a likely contradiction.
 
 ## 5. Trace graph
-- **REL-01** The trace graph is queryable, e.g. "which specs touch `InvoiceRepository`?", "which use cases lack mutation-gated tests?"
+- **REL-01** The trace graph is queryable, e.g. "which specs touch `InvoiceRepository`?", "which use cases lack mutation-gated tests?" Declared links (spec ↔ test group ↔ use case) come in v0; queries needing coverage or mutation data come in v1 (D-010).
 - **REL-02** **Change propagation: tests first, then code.**
   ```gherkin
   Scenario: Spec change propagates

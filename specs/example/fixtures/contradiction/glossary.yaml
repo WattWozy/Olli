@@ -1,0 +1,35 @@
+# Glossary for bounded context: invoicing (GLOS-01, GLOS-02)
+context: invoicing
+
+terms:
+  invoice.status:
+    type: enum
+    values: [DRAFT, ISSUED, PAID, DISPUTED, CANCELLED]
+    synonyms:
+      PAID: ["paid", "settled", "cleared"]
+      DISPUTED: ["disputed", "contested", "under dispute"]
+    domain: Invoice.status
+
+  invoice.issued_at:
+    type: date
+    synonyms: ["issue date", "when we sent it", "invoice date"]
+    domain: Invoice.issuedAt
+
+  invoice.amount:
+    type: money
+    synonyms: ["amount", "invoice total", "total"]
+    domain: Invoice.amount
+
+  invoice.fees:
+    type: money
+    synonyms: ["fees", "late fee", "surcharge"]
+    domain: Invoice.fees
+
+events:
+  billing.monthly_run:
+    synonyms: ["monthly billing", "end-of-month run"]
+    domain: MonthlyBillingUseCase
+
+functions:
+  days_since:
+    signature: (date) -> integer
