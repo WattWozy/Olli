@@ -1,0 +1,5 @@
+# Olli configuration. Paths are relative to this file.
+olli:
+  spec-roots: [../../specs/example]
+  test-roots: [src/test/java]
+  code-roots: [src/main/java]

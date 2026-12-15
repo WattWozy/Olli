@@ -1,6 +1,6 @@
 # v0 plan: deterministic core
 
-**Status:** approved.
+**Status:** done (2026-12-15).
 
 **Goal:** `olli check` reads specs, glossary, tests and use cases, builds the trace graph, and exits non-zero when an invariant is broken. No AI, no coverage, no contradiction check.
 

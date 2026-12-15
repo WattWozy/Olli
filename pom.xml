@@ -20,6 +20,7 @@
   <modules>
     <module>olli-annotations</module>
     <module>olli-core</module>
+    <module>examples/invoicing</module>
   </modules>
 
   <properties>
@@ -66,6 +67,10 @@
           <execution>
             <id>agent</id>
             <goals><goal>prepare-agent</goal></goals>
+            <configuration>
+              <!-- Otherwise coverage from an earlier run could satisfy the gate -->
+              <append>false</append>
+            </configuration>
           </execution>
           <execution>
             <id>report</id>

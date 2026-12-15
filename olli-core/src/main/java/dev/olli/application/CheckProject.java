@@ -1,0 +1,39 @@
+package dev.olli.application;
+
+import dev.olli.application.port.DeclaredLinkSource;
+import dev.olli.application.port.GlossarySource;
+import dev.olli.application.port.SpecSource;
+import dev.olli.domain.finding.Finding;
+import dev.olli.domain.finding.Outcome;
+import dev.olli.domain.glossary.GlossaryAssembler;
+import dev.olli.domain.spec.SpecAssembler;
+import dev.olli.domain.trace.TraceAssembler;
+import java.util.ArrayList;
+import java.util.List;
+
+/** Rebuilds the trace graph from the project's files and checks every v0 rule (REL-03, NFR-03). */
+public final class CheckProject {
+
+    private final GlossarySource glossarySource;
+    private final SpecSource specSource;
+    private final DeclaredLinkSource linkSource;
+
+    public CheckProject(GlossarySource glossarySource, SpecSource specSource, DeclaredLinkSource linkSource) {
+        this.glossarySource = glossarySource;
+        this.specSource = specSource;
+        this.linkSource = linkSource;
+    }
+
+    public CheckReport check() {
+        List<Finding> findings = new ArrayList<>();
+        var glossaries = collect(GlossaryAssembler.assemble(collect(glossarySource.load(), findings)), findings);
+        var specs = collect(SpecAssembler.assemble(collect(specSource.load(), findings), glossaries), findings);
+        var graph = collect(TraceAssembler.assemble(specs, collect(linkSource.load(), findings)), findings);
+        return new CheckReport(graph, List.copyOf(findings));
+    }
+
+    private static <T> T collect(Outcome<T> outcome, List<Finding> findings) {
+        findings.addAll(outcome.findings());
+        return outcome.value();
+    }
+}
