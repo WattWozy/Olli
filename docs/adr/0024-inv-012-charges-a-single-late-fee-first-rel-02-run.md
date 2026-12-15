@@ -21,6 +21,7 @@ Done by hand in REL-02 order on 2026-12-15:
 - `olli check` stayed green between steps 1 and 2, although the tests no longer matched the spec. Links alone cannot show that a test group is stale. Provenance with input hashes (REL-04) can.
 - A compile error is a weak red: it says nothing about behaviour. Adding the new glossary term to the domain first gave a meaningful one. TEST-05 should tell the two apart.
 - Five tests passed while the group was red, because that behaviour had not changed. "The group must fail" has to mean at least one test fails, not all of them.
+- Step 4 only ran the example's own build. Two of Olli's tests had the size of the example spec and glossary hard-coded, and failed in the next full build. They no longer depend on it. A row is only done when the whole build is green, not just its own test group.
 
 ## Not covered
 The architecture and mutation gates named in REL-02 do not exist yet (CODE-02, TEST-06).

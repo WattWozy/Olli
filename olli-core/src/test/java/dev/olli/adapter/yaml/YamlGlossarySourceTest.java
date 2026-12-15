@@ -22,7 +22,7 @@ class YamlGlossarySourceTest {
         assertThat(raw.value()).hasSize(1);
         var glossaries = GlossaryAssembler.assemble(raw.value());
         assertThat(glossaries.findings()).isEmpty();
-        assertThat(glossaries.value().get("invoicing").terms()).hasSize(4);
+        assertThat(glossaries.value().get("invoicing").terms()).containsKeys("invoice.status", "invoice.amount");
     }
 
     @Test

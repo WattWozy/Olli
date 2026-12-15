@@ -29,7 +29,9 @@ class GherkinSpecSourceTest {
             assertThat(scenario.tagLevels().getFirst()).containsExactly("@context:invoicing");
             assertThat(scenario.tagLevels().getLast()).contains("@id:INV-012");
             assertThat(scenario.business().when()).containsExactly("the monthly billing runs");
-            assertThat(scenario.compiled()).singleElement().satisfies(block -> assertThat(block.lines()).hasSize(3));
+            assertThat(scenario.compiled()).singleElement().satisfies(block -> assertThat(block.lines())
+                    .extracting(CompiledLine::text).anyMatch(text -> text.startsWith("Given"))
+                    .anyMatch(text -> text.startsWith("When")).anyMatch(text -> text.startsWith("Then")));
         });
     }
 
