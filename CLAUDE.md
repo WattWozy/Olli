@@ -1,0 +1,36 @@
+# Three-Column Autopilot
+
+## What this is
+A coding autopilot built on **requirements traceability**. Every system it manages is held as three related columns:
+
+| Spec (business) | Test | Code |
+|---|---|---|
+| Given/When/Then, natural language + compiled predicates | One test group per spec | Use case per spec, hexagonal architecture |
+
+A **trace graph** links the columns. The trace graph is the product; AI models are workers operating on it.
+
+Read before working:
+- `docs/REQUIREMENTS.md`: what to build (requirement IDs are the source of truth)
+- `docs/DECISIONS.md`: decisions already taken and why
+- `docs/ROADMAP.md`: build order (v0 → v3)
+- `specs/example/`: the spec and glossary formats
+
+## Non-negotiable principles
+1. **Precedence: Spec > Test > Code.** When columns disagree, fix the lower one unless the higher one changed.
+2. **Change flows in one direction:** spec change → tests regenerated (must go red) → code regenerated → green.
+   Code never reacts to a spec directly, only to failing tests.
+3. **Spec ↔ test group is 1:1.** Test ↔ code mapping is *derived* from coverage, never declared by hand.
+4. **The glossary is the mapping layer** between business language and the domain model. Define each term once per bounded context.
+5. **AI drafts, humans approve.** No model may set a spec to `approved`.
+6. **No AI before v0 works.** v0 is a deterministic tool: spec files, glossary, trace graph, CI invariants.
+
+## Tech stack
+- Java 21, Spring Boot, hexagonal architecture (ports & adapters)
+- TDD: write the failing test first, every time
+- Architecture enforced with ARX (domain has no infra deps; adapters hold no business logic)
+- Everything is files in git; no database is the source of truth
+
+## Working conventions
+- Reference requirement IDs (e.g. `SPEC-03`, `REL-02`) in commit messages and code comments where a class implements one.
+- When a requirement is unclear or seems contradictory, stop and ask rather than guess. Record the answer in `docs/DECISIONS.md`.
+- Keep the scope to the current roadmap phase. Backlog items (e.g. legacy onboarding) are parked on purpose.
