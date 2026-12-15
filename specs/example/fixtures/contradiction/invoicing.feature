@@ -1,4 +1,4 @@
-# v1 fixture for SPEC-05 (D-011): deliberately contradictory, do not fix.
+# v1 fixture for SPEC-05 (ADR 0011): deliberately contradictory, do not fix.
 # INV-013 overlaps INV-012 (DISPUTED satisfies status != PAID) with incompatible Then.
 # SPEC-05 must flag this pair as a contradiction.
 # Self-contained spec root: its IDs intentionally repeat those of the main example.
