@@ -25,6 +25,11 @@ terms:
     synonyms: ["fees", "late fee", "surcharge"]
     domain: Invoice.fees
 
+  invoice.late_fee_applied:
+    type: boolean
+    synonyms: ["charged a late fee", "late fee already added"]
+    domain: Invoice.lateFeeApplied
+
 events:
   billing.monthly_run:
     synonyms: ["monthly billing", "end-of-month run"]
