@@ -38,6 +38,7 @@ class SolverTest {
         terms.put("c", term("c", TermType.BOOLEAN));
         terms.put("t", term("t", TermType.TEXT));
         terms.put("u", term("u", TermType.TEXT));
+        terms.put("v", term("v", TermType.TEXT));
         terms.put("s", term("s", TermType.ENUM, "A", "B", "C"));
         return new Glossary("x", terms, Map.of(), Map.of(
                 "days_since", new GlossaryFunction("days_since", List.of(TermType.DATE), TermType.INTEGER),
@@ -64,7 +65,9 @@ class SolverTest {
             "NOT (i = 1 AND i = 2)", "s != A AND s != B", "b = true AND c != b", "t = \"x\" AND u != t",
             "t != \"x\" AND t != \"y\"", "d > 2026-01-01 AND d < 2026-01-03", "m * 0.05 != 0",
             "i + j = 10 AND i - j = 4", "days_since(d) > 30 AND days_since(e) < 3", "m / 3 = 1", "1 = 1",
-            "odd(i) = true AND odd(j) = false", "odd(1) = true AND odd(2) = false", "m = n AND n = 5"})
+            "odd(i) = true AND odd(j) = false", "odd(1) = true AND odd(2) = false", "m = n AND n = 5",
+            "t = u", "t = u AND t != \"x\"", "t = u AND u != v", "t != u AND u != v AND t != v",
+            "m = n", "i + j = k", "m = n + 5 AND d < e", "i = j + k AND j > 3", "m != n"})
     void findsAnExample(String text) {
         assertThat(solve(text)).isInstanceOf(Satisfiable.class);
     }
@@ -76,7 +79,8 @@ class SolverTest {
             "t = \"x\" AND t = \"y\"", "t = u AND u = \"x\" AND t != \"x\"", "d > 2026-01-01 AND d < 2026-01-02",
             "d < e AND e < d", "m < n AND n < m + 0", "m + 1 = m", "i + j = 10 AND i > 5 AND j > 5",
             "days_since(d) > 30 AND days_since(d) <= 30", "1 = 2", "NOT (i = 1 OR i != 1)",
-            "odd(i) = true AND odd(i + 0) = false", "m / 3 = 1 AND m != 3"})
+            "odd(i) = true AND odd(i + 0) = false", "m / 3 = 1 AND m != 3",
+            "t = u AND u = v AND t != v", "t = u AND NOT (u = t)"})
     void provesThatNoneExists(String text) {
         assertThat(solve(text)).isInstanceOf(Unsatisfiable.class);
     }
@@ -112,14 +116,18 @@ class SolverTest {
         Random random = new Random(42);
         int satisfiable = 0;
         int unsatisfiable = 0;
-        for (int round = 0; round < 4000; round++) {
-            Condition condition = condition(randomCondition(random, 3) + " AND i >= -4 AND i <= 4 AND j >= -4 AND j <= 4");
+        for (int round = 0; round < 6000; round++) {
+            boolean bounded = round % 3 > 0;
+            Condition condition = condition(randomCondition(random, 3)
+                    + (bounded ? " AND i >= -4 AND i <= 4 AND j >= -4 AND j <= 4" : ""));
             boolean expected = bruteForce(condition);
             switch (new Solver(GLOSSARY).solve(condition)) {
                 case Satisfiable(var example) -> {
                     satisfiable++;
-                    assertThat(expected).as("%s claimed satisfiable", condition).isTrue();
-                    Map<String, Object> values = new HashMap<>(Map.of("i", 0L, "j", 0L, "s", "A", "b", true));
+                    // Without bounds, the example may lie outside the small world. It still has to hold.
+                    assertThat(expected || !bounded).as("%s claimed satisfiable", condition).isTrue();
+                    Map<String, Object> values = new HashMap<>(Map.of("i", 0L, "j", 0L, "s", "A", "b", true,
+                            "t", "\"x\"", "u", "\"x\""));
                     example.forEach((name, value) -> values.put(name, switch (name) {
                         case "i", "j" -> Long.valueOf(value);
                         case "b" -> Boolean.valueOf(value);
@@ -136,16 +144,23 @@ class SolverTest {
         }
         assertThat(satisfiable).isGreaterThan(500);
         assertThat(unsatisfiable).isGreaterThan(500);
-        assertThat(satisfiable + unsatisfiable).as("decided").isGreaterThan(3900);
+        assertThat(satisfiable + unsatisfiable).as("decided").isGreaterThan(5850);
     }
+
+    /** Only "x" appears in conditions, and two variables need no more than two other texts. */
+    private static final List<String> TEXTS = List.of("\"x\"", "p", "q");
 
     private static boolean bruteForce(Condition condition) {
         for (long i = -4; i <= 4; i++) {
             for (long j = -4; j <= 4; j++) {
                 for (String s : List.of("A", "B", "C")) {
                     for (boolean b : List.of(true, false)) {
-                        if (SmallWorld.holds(condition, Map.of("i", i, "j", j, "s", s, "b", b))) {
-                            return true;
+                        for (String t : TEXTS) {
+                            for (String u : TEXTS) {
+                                if (SmallWorld.holds(condition, Map.of("i", i, "j", j, "s", s, "b", b, "t", t, "u", u))) {
+                                    return true;
+                                }
+                            }
                         }
                     }
                 }
@@ -165,11 +180,13 @@ class SolverTest {
             };
         }
         List<String> operators = new ArrayList<>(List.of("=", "!=", "<", "<=", ">", ">="));
-        return switch (random.nextInt(5)) {
+        return switch (random.nextInt(7)) {
             case 0 -> "s " + operators.get(random.nextInt(2)) + " " + "ABC".charAt(random.nextInt(3));
             case 1 -> "b " + operators.get(random.nextInt(2)) + " " + random.nextBoolean();
             case 2 -> "i " + operators.get(random.nextInt(6)) + " " + (random.nextInt(9) - 4);
             case 3 -> "j " + operators.get(random.nextInt(6)) + " " + (random.nextInt(9) - 4);
+            case 4 -> "t " + operators.get(random.nextInt(2)) + " u";
+            case 5 -> (random.nextBoolean() ? "t " : "u ") + operators.get(random.nextInt(2)) + " \"x\"";
             default -> (random.nextInt(5) - 2) + " * i + " + (random.nextInt(5) - 2) + " * j "
                     + operators.get(random.nextInt(6)) + " " + (random.nextInt(9) - 4);
         };

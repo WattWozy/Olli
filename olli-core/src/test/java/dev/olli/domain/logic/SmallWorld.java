@@ -34,6 +34,7 @@ final class SmallWorld {
         return switch (expression) {
             case Expression.NumberLiteral(var number) -> number.longValueExact();
             case Expression.BooleanLiteral(var bool) -> bool;
+            case Expression.TextLiteral(var text) -> '"' + text + '"';
             case Expression.Reference(var name) -> values.getOrDefault(name, name);
             case Expression.Arithmetic(var operator, var left, var right) -> {
                 long l = (Long) value(left, values);

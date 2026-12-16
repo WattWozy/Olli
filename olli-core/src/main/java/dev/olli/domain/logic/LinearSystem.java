@@ -96,6 +96,9 @@ final class LinearSystem {
         for (Step step : steps) {
             Range range = new Range();
             for (Inequality bound : step.bounds()) {
+                // A variable that lost its last inequality during elimination has no step, so any value will do.
+                bound.sum().keySet().stream().filter(name -> !name.equals(step.variable()))
+                        .forEach(name -> values.putIfAbsent(name, Fraction.ZERO));
                 Fraction factor = bound.coefficient(step.variable());
                 Linear rest = new Linear(bound.sum(), Fraction.ZERO)
                         .subtract(Linear.variable(step.variable()).multiply(factor));

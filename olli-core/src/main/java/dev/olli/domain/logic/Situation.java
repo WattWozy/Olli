@@ -212,9 +212,14 @@ final class Situation {
             case BOOLEAN -> BOOLEANS;
             case ENUM -> glossary.terms().get(variable).values();
             default -> {
-                // Any text not mentioned is as good as any other, so one per variable is enough.
+                // Any text not mentioned is as good as any other. One per variable is enough for all of them to
+                // differ, and every variable may take each of them, because two unknown texts can be equal.
                 List<String> values = new ArrayList<>(texts);
-                values.add("(any other text for " + variable + ")");
+                choiceVariables.forEach((name, type) -> {
+                    if (type == TermType.TEXT) {
+                        values.add("(any other text for " + name + ")");
+                    }
+                });
                 yield values;
             }
         };
