@@ -3,3 +3,9 @@ olli:
   spec-roots: [../../specs/example]
   test-roots: [src/test/java]
   code-roots: [src/main/java]
+  # How to run one test group with coverage. The command runs in this directory.
+  # {group} is the test class, {exec} the file JaCoCo writes to. On Windows, use mvn.cmd.
+  coverage:
+    command: [mvn, -B, -q, -f, ../../pom.xml, -pl, examples/invoicing, -am, test,
+              "-Dtest={group}", -Dsurefire.failIfNoSpecifiedTests=false, "-Djacoco.destFile={exec}"]
+    classes: [target/classes]

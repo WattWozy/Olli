@@ -9,7 +9,17 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /** The contents of a managed project's {@code olli.yaml}. Unknown keys are rejected, so typos surface. */
 @ConfigurationProperties(prefix = "olli", ignoreUnknownFields = false)
-record OlliProperties(List<String> specRoots, List<String> testRoots, List<String> codeRoots, @DefaultValue Ai ai) {
+record OlliProperties(List<String> specRoots, List<String> testRoots, List<String> codeRoots, @DefaultValue Ai ai,
+                      @DefaultValue Coverage coverage) {
+
+    /**
+     * How to measure one test group (ADR 0032).
+     *
+     * @param command program and arguments, with {@code {group}} and {@code {exec}} as placeholders
+     * @param classes directories with the compiled code
+     */
+    record Coverage(@DefaultValue List<String> command, @DefaultValue("target/classes") List<String> classes) {
+    }
 
     /** Role to model routing (ORC-01). */
     record Ai(@DefaultValue Map<ModelRole, ModelRoute> roles) {

@@ -79,7 +79,7 @@ class OlliAcceptanceTest {
 
     @Test
     void exampleProjectPasses() {
-        Result result = olli("check", "--project", EXAMPLE.toString());
+        Result result = check();
 
         assertThat(result.err()).isEmpty();
         assertThat(result.out()).contains("1 spec, 1 test group, 1 use case").contains("OK: 0 errors, 0 warnings, 1 hint")

@@ -21,5 +21,7 @@ jobs:
           cache: maven
       - name: Build, test and check coverage
         run: mvn -B verify
+      - name: Measure the code each spec's tests run
+        run: java -jar olli-web/target/olli.jar cover --project examples/invoicing
       - name: Check the trace graph
         run: java -jar olli-web/target/olli.jar check --project examples/invoicing

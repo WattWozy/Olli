@@ -1,13 +1,16 @@
 package dev.olli.adapter.report;
 
 import dev.olli.application.CheckReport;
+import dev.olli.application.CoverReport;
 import dev.olli.application.port.out.ReportSink;
 import dev.olli.domain.finding.Finding;
 import dev.olli.domain.trace.CodeType;
 import dev.olli.domain.trace.TestType;
 import dev.olli.domain.trace.TraceRow;
 import java.io.PrintStream;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import tools.jackson.databind.ObjectWriter;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -18,7 +21,14 @@ public final class JsonReportSink implements ReportSink {
     }
 
     record Row(String id, String title, String status, String context, String owner, String source, String file,
-               int line, List<String> testGroups, List<String> useCases) {
+               int line, List<String> testGroups, List<String> useCases, List<Covered> footprint) {
+    }
+
+    /** The code a spec's tests run in one file; the whole list is null if it is not known. */
+    record Covered(String file, Collection<Integer> lines) {
+    }
+
+    record Cover(boolean passed, int testGroups, Map<String, String> problems) {
     }
 
     record Technical(String name, String reason) {
@@ -47,13 +57,20 @@ public final class JsonReportSink implements ReportSink {
         out.println(writer.writeValueAsString(rows(rows)));
     }
 
+    @Override
+    public void cover(CoverReport report) {
+        out.println(writer.writeValueAsString(new Cover(report.passed(), report.testGroups(), report.problems())));
+    }
+
     private static List<Row> rows(List<TraceRow> rows) {
         return rows.stream().map(row -> {
             var spec = row.spec();
             return new Row(spec.id(), spec.title(), spec.status().label(), spec.context(), spec.owner(), spec.source(),
                     spec.location().file(), spec.location().line(),
                     row.testGroups().stream().map(TestType::name).toList(),
-                    row.useCases().stream().map(CodeType::name).toList());
+                    row.useCases().stream().map(CodeType::name).toList(),
+                    row.footprint().map(lines -> lines.files().stream()
+                            .map(file -> new Covered(file, lines.in(file))).toList()).orElse(null));
         }).toList();
     }
 

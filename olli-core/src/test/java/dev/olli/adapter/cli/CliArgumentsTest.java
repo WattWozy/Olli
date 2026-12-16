@@ -22,13 +22,18 @@ class CliArgumentsTest {
     }
 
     @Test
+    void parsesCover() {
+        assertThat(parse("cover --project a")).isEqualTo(new CliArguments(Command.COVER, "", Path.of("a"), Format.CONSOLE));
+    }
+
+    @Test
     void parsesOptionsInAnyOrder() {
         assertThat(parse("--format json trace --project a/b INV-012"))
                 .isEqualTo(new CliArguments(Command.TRACE, "INV-012", Path.of("a/b"), Format.JSON));
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"", "bake", "check extra", "trace", "trace a b", "check --format xml", "check --project",
+    @ValueSource(strings = {"", "bake", "check extra", "cover extra", "trace", "trace a b", "check --format xml", "check --project",
             "check --colour red"})
     void rejectsAnythingElse(String line) {
         assertThatThrownBy(() -> parse(line)).isInstanceOf(UsageException.class);

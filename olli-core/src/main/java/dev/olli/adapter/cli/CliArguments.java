@@ -7,10 +7,10 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 
-/** @param query what to trace; empty for {@code check} */
+/** @param query what to trace; empty for other commands */
 public record CliArguments(Command command, String query, Path project, Format format) {
 
-    public enum Command { CHECK, TRACE }
+    public enum Command { CHECK, TRACE, COVER }
 
     public enum Format { CONSOLE, JSON }
 

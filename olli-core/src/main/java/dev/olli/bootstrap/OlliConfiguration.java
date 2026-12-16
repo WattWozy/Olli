@@ -1,18 +1,24 @@
 package dev.olli.bootstrap;
 
 import dev.olli.adapter.FileSourceText;
+import dev.olli.adapter.coverage.JacocoTestGroupRunner;
+import dev.olli.adapter.coverage.JsonCoverageStore;
 import dev.olli.adapter.gherkin.GherkinSpecSource;
 import dev.olli.adapter.javasource.JavaDeclaredLinkSource;
 import dev.olli.adapter.yaml.YamlGlossarySource;
 import dev.olli.application.CheckProject;
+import dev.olli.application.CoverProject;
 import dev.olli.application.ModelRouter;
 import dev.olli.application.TraceBrowser;
 import dev.olli.application.port.in.BrowseTrace;
+import dev.olli.application.port.out.CoverageStore;
 import dev.olli.application.port.out.DeclaredLinkSource;
 import dev.olli.application.port.out.GlossarySource;
 import dev.olli.application.port.out.ModelProvider;
 import dev.olli.application.port.out.SpecSource;
 import dev.olli.application.port.out.StepLinks;
+import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -42,8 +48,30 @@ public class OlliConfiguration {
     }
 
     @Bean
-    CheckProject checkProject(GlossarySource glossaries, SpecSource specs, DeclaredLinkSource links) {
-        return new CheckProject(glossaries, specs, links);
+    CheckProject checkProject(GlossarySource glossaries, SpecSource specs, DeclaredLinkSource links,
+                              CoverageStore coverage) {
+        return new CheckProject(glossaries, specs, links, coverage);
+    }
+
+    @Bean
+    CoverageStore coverageStore(ProjectDirectory project, OlliProperties properties) {
+        List<Path> roots = new ArrayList<>(project.roots("code-roots", properties.codeRoots()));
+        roots.addAll(project.roots("test-roots", properties.testRoots()));
+        return new JsonCoverageStore(project.path(), roots);
+    }
+
+    /** Lazy, because only the cover command needs its configuration. */
+    @Bean
+    @Lazy
+    CoverProject coverProject(ProjectDirectory project, OlliProperties properties, CoverageStore store) {
+        var coverage = properties.coverage();
+        if (coverage.command().isEmpty()) {
+            throw new ConfigurationProblem("coverage.command is not set");
+        }
+        // The command may create the class directories, so they are not checked here.
+        List<Path> classes = coverage.classes().stream().map(project.path()::resolve).toList();
+        return new CoverProject(new JacocoTestGroupRunner(project.path(), coverage.command(), classes,
+                project.roots("code-roots", properties.codeRoots())), store);
     }
 
     /** Lazy, because it reads the project at once and commands like check do not need it. */

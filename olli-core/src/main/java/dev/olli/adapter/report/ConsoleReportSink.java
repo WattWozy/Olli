@@ -1,6 +1,7 @@
 package dev.olli.adapter.report;
 
 import dev.olli.application.CheckReport;
+import dev.olli.application.CoverReport;
 import dev.olli.application.port.out.ReportSink;
 import dev.olli.domain.finding.Finding;
 import dev.olli.domain.trace.CodeType;
@@ -48,7 +49,20 @@ public final class ConsoleReportSink implements ReportSink {
                     row.testGroups().stream().map(test -> "  test      " + test.name() + " (" + test.location() + ")"),
                     row.useCases().stream().map(code -> "  use case  " + code.name() + " (" + code.location() + ")"))
                     .forEach(out::println);
+            row.footprint().ifPresent(footprint -> footprint.files().forEach(file ->
+                    out.println("  runs      " + file + " (" + count(footprint.in(file).size(), "line") + ")")));
         }
+    }
+
+    @Override
+    public void cover(CoverReport report) {
+        report.problems().forEach((group, problem) -> {
+            out.println("FAILED  " + group);
+            problem.lines().forEach(line -> out.println("  " + line));
+        });
+        out.println(report.passed() ? "OK: " + count(report.testGroups(), "test group") + " measured"
+                : "FAILED: " + report.problems().size() + " of " + count(report.testGroups(), "test group")
+                        + ", no coverage was saved");
     }
 
     private static long distinctUseCases(List<TraceRow> rows) {

@@ -6,6 +6,7 @@ public final class UsageException extends RuntimeException {
             Usage:
               olli check [--project DIR] [--format console|json]
               olli trace <spec ID or class name> [--project DIR] [--format console|json]
+              olli cover [--project DIR] [--format console|json]
               olli serve [--project DIR] [--port NUMBER]""";
 
     public UsageException(String problem) {

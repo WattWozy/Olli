@@ -16,9 +16,10 @@ Spec files, glossary, trace graph, CI invariants.
 ## v1: Verification
 - Done: predicate type checking (ADR 0025), needed by SPEC-05
 - Done: SPEC-05, SPEC-06, SPEC-07 (contradiction, redundancy, completeness on predicates)
-- CODE-04, CODE-05, CODE-06 (coverage-derived mapping, orphan/overlap reports)
+- Done: CODE-04, CODE-05 (coverage-derived mapping, orphan code; ADR 0032)
+- CODE-06 (overlap report)
 - TEST-05, TEST-06 (red-first, mutation gate)
-- REL-01 (queries needing coverage and mutation data)
+- REL-01 (queries needing mutation data, and specs touching an interface; specs by covered class are done)
 - Done: UI-01 to UI-05 (read-only web UI on declared links)
 - UI-06 (hover links, after CODE-04)
 - First fixture for SPEC-05: `specs/example/fixtures/contradiction/`
