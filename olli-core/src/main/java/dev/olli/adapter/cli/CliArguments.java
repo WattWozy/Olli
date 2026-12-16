@@ -10,7 +10,7 @@ import java.util.Locale;
 /** @param query what to trace, or the spec whose tests should be red; empty for other commands */
 public record CliArguments(Command command, String query, Path project, Format format) {
 
-    public enum Command { CHECK, TRACE, COVER, RED, MUTATE }
+    public enum Command { CHECK, TRACE, COVER, RED, MUTATE, UNGATED }
 
     public enum Format { CONSOLE, JSON }
 

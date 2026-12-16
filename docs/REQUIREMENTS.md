@@ -55,7 +55,7 @@ Each requirement has a stable ID. Key behaviours are written in Given/When/Then,
 - **TEST-03** **Blind generation.** The test generator sees the spec, the glossary and port interfaces only, never the implementation.
 - **TEST-04** Tests target **use-case ports** (application layer), not adapters or internals.
 - **TEST-05** **Red first.** A new or regenerated test group must fail against the current code before any code generation starts. A test that passes against nothing is rejected.
-- **TEST-06** **Mutation gate.** Each test group must reach a configurable mutation score before acceptance.
+- **TEST-06** **Mutation gate.** Before acceptance, a test group must notice every fault on lines that only its own spec's tests run, and a configurable share (default 80%) on lines that several specs' tests run. Equivalent mutants are allowed only through an explicit list, each with a reason, and are shown in the report.
 - **TEST-07** A reviewer model (Sonnet) checks spec ↔ test fidelity. Its verdict is advisory and logged; it never blocks on its own.
 
 ## 4. Code column
@@ -100,4 +100,4 @@ Each requirement has a stable ID. Key behaviours are written in Given/When/Then,
 - **UI-03** Specs are found by business text, title and glossary synonyms; tests by group and case name; code by class and method name.
 - **UI-04** Titles for people come first, IDs second. Badges show health: ● ok, ▲ problem, ○ draft or deprecated.
 - **UI-05** A status drawer shows what `olli check` reports: contradictions, orphans and other results.
-- **UI-06** (v1, needs CODE-04) Hovering a Then step highlights the matching assertion and the covered code lines.
+- **UI-06** (deferred, see ADR 0034) Hovering a Then step highlights the matching assertion and the covered code lines.

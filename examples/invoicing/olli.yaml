@@ -13,4 +13,8 @@ olli:
   mutation:
     command: [mvn, -B, -q, -Pmutation, -f, ../../pom.xml, -pl, examples/invoicing, -am, process-test-classes,
               "-DtargetTests={group}", "-DreportsDirectory={report}"]
-    minimum-score: 80
+    # On lines only one spec's tests run, every fault has to be noticed. This is for lines several specs share.
+    shared-minimum-score: 80
+    # Faults no test can notice, each with a reason:
+    # equivalent-mutants:
+    #   - {class: com.example.Order, code: "the source line", change: "as reported by olli mutate", reason: "why"}

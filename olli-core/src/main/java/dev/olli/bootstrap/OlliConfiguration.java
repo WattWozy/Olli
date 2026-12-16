@@ -24,6 +24,7 @@ import dev.olli.application.port.out.MutationStore;
 import dev.olli.application.port.out.SpecSource;
 import dev.olli.application.port.out.StepLinks;
 import dev.olli.application.port.out.TestGroupRunner;
+import dev.olli.domain.mutation.EquivalentMutant;
 import dev.olli.domain.mutation.MutationGate;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -80,7 +81,9 @@ public class OlliConfiguration {
 
     @Bean
     MutationGate mutationGate(OlliProperties properties) {
-        return new MutationGate(properties.mutation().minimumScore());
+        var mutation = properties.mutation();
+        return new MutationGate(mutation.sharedMinimumScore(), mutation.equivalentMutants().stream().map(entry ->
+                new EquivalentMutant(entry.className(), entry.code(), entry.change(), entry.reason())).toList());
     }
 
     /** Lazy, because only the mutate command needs its configuration. */

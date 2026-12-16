@@ -91,7 +91,11 @@ public record CodeLines(Map<String, Set<Integer>> byFile) {
 
     /** @param className simple or qualified name of a top-level class */
     public boolean touches(String className) {
-        String file = "/" + className.replace('.', '/') + ".java";
-        return files().stream().anyMatch(found -> ("/" + found.replace('\\', '/')).endsWith(file));
+        return files().stream().anyMatch(file -> isFileOf(file, className));
+    }
+
+    /** @param className simple or qualified name of a top-level class */
+    public static boolean isFileOf(String file, String className) {
+        return ("/" + file.replace('\\', '/')).endsWith("/" + className.replace('.', '/') + ".java");
     }
 }

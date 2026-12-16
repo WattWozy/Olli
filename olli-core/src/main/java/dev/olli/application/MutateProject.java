@@ -40,6 +40,6 @@ public final class MutateProject {
         if (problems.isEmpty() && !testGroups.isEmpty()) {
             store.save(new Mutations(sources, scores));
         }
-        return new MutationReport(gate, scores, problems);
+        return new MutationReport(gate.sharedMinimum(), gate.judge(scores), problems);
     }
 }

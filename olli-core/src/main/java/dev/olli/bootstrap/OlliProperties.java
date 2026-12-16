@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
+import org.springframework.boot.context.properties.bind.Name;
 
 /** The contents of a managed project's {@code olli.yaml}. Unknown keys are rejected, so typos surface. */
 @ConfigurationProperties(prefix = "olli", ignoreUnknownFields = false)
@@ -27,9 +28,15 @@ record OlliProperties(List<String> specRoots, List<String> testRoots, List<Strin
      * How to judge one test group (ADR 0037).
      *
      * @param command      program and arguments, with {@code {group}} and {@code {report}} as placeholders
-     * @param minimumScore percentage of faults each test group has to notice
+     * @param sharedMinimumScore percentage of faults to notice on lines that several specs' tests run
+     * @param equivalentMutants  faults that no test can notice
      */
-    record Mutation(@DefaultValue List<String> command, @DefaultValue("80") int minimumScore) {
+    record Mutation(@DefaultValue List<String> command, @DefaultValue("80") int sharedMinimumScore,
+                    @DefaultValue List<Equivalent> equivalentMutants) {
+    }
+
+    /** See {@link dev.olli.domain.mutation.EquivalentMutant}. */
+    record Equivalent(@Name("class") String className, String code, String change, String reason) {
     }
 
     /** Role to model routing (ORC-01). */

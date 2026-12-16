@@ -38,7 +38,7 @@ class CliArgumentsTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"", "bake", "check extra", "cover extra", "red", "red a b", "trace", "trace a b", "check --format xml", "check --project",
+    @ValueSource(strings = {"", "bake", "check extra", "cover extra", "ungated extra", "red", "red a b", "trace", "trace a b", "check --format xml", "check --project",
             "check --colour red"})
     void rejectsAnythingElse(String line) {
         assertThatThrownBy(() -> parse(line)).isInstanceOf(UsageException.class);

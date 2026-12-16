@@ -11,8 +11,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 import javax.xml.parsers.DocumentBuilder;
@@ -82,31 +84,38 @@ public final class PitMutationRunner implements MutationRunner {
         }
     }
 
-    private MutationScore score(NodeList mutations) {
-        int killed = 0;
+    private MutationScore score(NodeList mutations) throws IOException {
+        List<Mutant> killed = new ArrayList<>();
         List<Mutant> survivors = new ArrayList<>();
+        Map<Path, List<String>> sources = new HashMap<>();
         for (int i = 0; i < mutations.getLength(); i++) {
             Element mutation = (Element) mutations.item(i);
-            if (NOT_COUNTED.contains(mutation.getAttribute("status"))) {
-                continue;
-            }
-            if (Boolean.parseBoolean(mutation.getAttribute("detected"))) {
-                killed++;
-            } else {
-                survivors.add(mutant(mutation));
+            if (!NOT_COUNTED.contains(mutation.getAttribute("status"))) {
+                (Boolean.parseBoolean(mutation.getAttribute("detected")) ? killed : survivors)
+                        .add(mutant(mutation, sources));
             }
         }
         survivors.sort(Comparator.comparing(Mutant::file).thenComparing(Mutant::line));
-        return new MutationScore(killed, killed + survivors.size(), survivors);
+        return new MutationScore(killed, survivors);
     }
 
-    private Mutant mutant(Element mutation) {
+    /** @param sources lines of the files read so far */
+    private Mutant mutant(Element mutation, Map<Path, List<String>> sources) throws IOException {
         String type = text(mutation, "mutatedClass");
         String packagePath = type.substring(0, Math.max(0, type.lastIndexOf('.'))).replace('.', '/');
         String fileName = text(mutation, "sourceFile");
-        String file = SourceFiles.sourceOf(codeRoots, packagePath, fileName)
-                .orElseGet(() -> codeRoots.getFirst().resolve(packagePath).resolve(fileName)).toString();
-        return new Mutant(file, Integer.parseInt(text(mutation, "lineNumber")), text(mutation, "description"));
+        int line = Integer.parseInt(text(mutation, "lineNumber"));
+        String change = text(mutation, "description");
+        Optional<Path> file = SourceFiles.sourceOf(codeRoots, packagePath, fileName);
+        if (file.isEmpty()) {
+            return new Mutant(codeRoots.getFirst().resolve(packagePath).resolve(fileName).toString(), line, change, "");
+        }
+        if (!sources.containsKey(file.get())) {
+            sources.put(file.get(), Files.readAllLines(file.get()));
+        }
+        List<String> lines = sources.get(file.get());
+        return new Mutant(file.get().toString(), line, change,
+                line >= 1 && line <= lines.size() ? lines.get(line - 1).strip() : "");
     }
 
     private static String text(Element parent, String name) {

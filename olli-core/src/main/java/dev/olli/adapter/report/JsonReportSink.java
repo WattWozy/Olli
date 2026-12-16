@@ -7,7 +7,10 @@ import dev.olli.application.RedReport;
 import dev.olli.application.port.out.ReportSink;
 import dev.olli.domain.coverage.Footprint;
 import dev.olli.domain.finding.Finding;
-import dev.olli.domain.mutation.MutationScore;
+import dev.olli.domain.mutation.Mutant;
+import dev.olli.domain.mutation.UngatedUseCase;
+import dev.olli.domain.mutation.Verdict;
+import dev.olli.domain.mutation.Verdict.Allowed;
 import dev.olli.domain.trace.CodeType;
 import dev.olli.domain.trace.TestType;
 import dev.olli.domain.trace.TraceRow;
@@ -15,6 +18,7 @@ import java.io.PrintStream;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import tools.jackson.databind.ObjectWriter;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -22,7 +26,7 @@ import tools.jackson.databind.json.JsonMapper;
 public final class JsonReportSink implements ReportSink {
 
     record Check(boolean passed, List<Row> specs, List<Technical> technicalTests, List<Shared> sharedCode,
-                 List<Problem> findings) {
+                 List<Equivalent> equivalentMutants, List<Problem> findings) {
     }
 
     record Shared(String file, List<String> lines, List<String> specs) {
@@ -30,20 +34,28 @@ public final class JsonReportSink implements ReportSink {
 
     record Row(String id, String title, String status, String context, String owner, String source, String file,
                int line, List<String> testGroups, List<String> useCases, List<Covered> footprint,
-               Collection<String> interfaces, Integer mutationScore) {
+               Collection<String> interfaces, Integer mutationScore, Boolean mutationGated) {
     }
 
     /** The code a spec's tests run in one file; the whole list is null if it is not known, like the interfaces and the score. */
     record Covered(String file, Collection<Integer> lines) {
     }
 
-    record Mutate(boolean passed, int minimum, List<Scored> testGroups, Map<String, String> problems) {
+    record Mutate(boolean passed, int sharedMinimum, List<Scored> testGroups, Map<String, String> problems) {
     }
 
-    record Scored(String name, int score, int killed, int total, List<Survivor> survivors) {
+    record Scored(String name, boolean accepted, int score, int killed, int total, List<Survivor> survivors,
+                  List<Equivalent> equivalentMutants) {
     }
 
-    record Survivor(String file, int line, String change) {
+    /** @param shared whether other specs' tests run the line too */
+    record Survivor(String file, int line, String change, boolean shared) {
+    }
+
+    record Equivalent(String file, int line, String change, String reason) {
+    }
+
+    record Ungated(String name, String file, int line, List<String> reasons) {
     }
 
     record Red(boolean red, String testGroup, String outcome, String details) {
@@ -72,6 +84,8 @@ public final class JsonReportSink implements ReportSink {
                         .map(test -> new Technical(test.name(), test.technicalReason().orElse(""))).toList(),
                 report.graph().sharedCode().stream()
                         .map(shared -> new Shared(shared.file(), shared.lines(), shared.specIds())).toList(),
+                report.graph().rows().stream().flatMap(row -> row.mutation().stream())
+                        .flatMap(verdict -> verdict.allowed().stream()).distinct().map(JsonReportSink::equivalent).toList(),
                 report.findings().stream().map(JsonReportSink::problem).toList())));
     }
 
@@ -93,13 +107,30 @@ public final class JsonReportSink implements ReportSink {
 
     @Override
     public void mutate(MutationReport report) {
-        List<Scored> groups = report.scores().entrySet().stream().map(entry -> {
-            MutationScore score = entry.getValue();
-            return new Scored(entry.getKey(), score.percent(), score.killed(), score.total(), score.survivors().stream()
-                    .map(mutant -> new Survivor(mutant.file(), mutant.line(), mutant.change())).toList());
+        List<Scored> groups = report.judgement().verdicts().entrySet().stream().map(entry -> {
+            Verdict verdict = entry.getValue();
+            return new Scored(entry.getKey(), verdict.accepted(), verdict.percent(), verdict.killed(), verdict.total(),
+                    Stream.concat(verdict.ownSurvivors().stream().map(mutant -> survivor(mutant, false)),
+                            verdict.sharedSurvivors().stream().map(mutant -> survivor(mutant, true))).toList(),
+                    verdict.allowed().stream().map(JsonReportSink::equivalent).toList());
         }).toList();
         out.println(writer.writeValueAsString(
-                new Mutate(report.passed(), report.gate().minimum(), groups, report.problems())));
+                new Mutate(report.passed(), report.sharedMinimum(), groups, report.problems())));
+    }
+
+    private static Survivor survivor(Mutant mutant, boolean shared) {
+        return new Survivor(mutant.file(), mutant.line(), mutant.change(), shared);
+    }
+
+    private static Equivalent equivalent(Allowed allowed) {
+        Mutant mutant = allowed.mutant();
+        return new Equivalent(mutant.file(), mutant.line(), mutant.change(), allowed.reason());
+    }
+
+    @Override
+    public void ungated(List<UngatedUseCase> useCases) {
+        out.println(writer.writeValueAsString(useCases.stream().map(useCase -> new Ungated(useCase.name(),
+                useCase.location().file(), useCase.location().line(), useCase.reasons())).toList()));
     }
 
     private static List<Row> rows(List<TraceRow> rows) {
@@ -112,7 +143,8 @@ public final class JsonReportSink implements ReportSink {
                     row.footprint().map(Footprint::lines).map(lines -> lines.files().stream()
                             .map(file -> new Covered(file, lines.in(file))).toList()).orElse(null),
                     row.footprint().map(Footprint::interfaces).orElse(null),
-                    row.mutation().map(MutationScore::percent).orElse(null));
+                    row.mutation().map(Verdict::percent).orElse(null),
+                    row.mutation().map(Verdict::accepted).orElse(null));
         }).toList();
     }
 

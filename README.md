@@ -26,12 +26,14 @@ java -jar olli-web/target/olli.jar serve --project examples/invoicing
 
 Three commands run the project's tests, one spec at a time:
 - `cover` records which code each spec's tests run, so `check` can list orphan and shared code.
-- `mutate` puts faults into the code and fails if a spec's tests notice too few of them.
+- `mutate` puts faults into the code and fails if a spec's tests miss one on a line only they run, or too many on lines shared with other specs (ADR 0037). Faults no test can notice are listed in `olli.yaml`, with a reason.
 - `red INV-012` succeeds only if that spec's tests run and fail. Use it on new tests, before writing code.
+
+`ungated` lists use cases whose tests have not passed `mutate`.
 
 `check` uses the results of `cover` and `mutate` until a source file changes; then run them again. Both are optional and need a command in `olli.yaml`. `serve` opens the web UI on http://localhost:8080 (`--port` picks another); reload the page to see changed files.
 
 A managed project needs an `olli.yaml` (see `examples/invoicing/olli.yaml`) and the annotations from `olli-annotations`.
 
 ## Status
-v0 is done: deterministic checks, no AI. v1 is in progress: predicates are type checked, and contradictions, redundant specs and gaps are found, each spec is mapped to the code its tests run, and its tests are judged by mutation. See `docs/ROADMAP.md`.
+v0 and v1 are done: deterministic checks, no AI. Predicates are type checked, contradictions, redundant specs and gaps are found, each spec is mapped to the code its tests run, and its tests are judged by mutation. See `docs/ROADMAP.md`.

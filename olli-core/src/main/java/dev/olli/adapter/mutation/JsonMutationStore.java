@@ -25,10 +25,10 @@ public final class JsonMutationStore implements MutationStore {
     record Content(String sources, Map<String, Score> scores) {
     }
 
-    record Score(int killed, int total, List<Survivor> survivors) {
+    record Score(List<Fault> killed, List<Fault> survivors) {
     }
 
-    record Survivor(String file, int line, String change) {
+    record Fault(String file, int line, String change, String code) {
     }
 
     private final JsonMapper mapper = JsonMapper.builder().build();
@@ -48,9 +48,8 @@ public final class JsonMutationStore implements MutationStore {
     @Override
     public void save(Mutations mutations) {
         Map<String, Score> scores = new TreeMap<>();
-        mutations.scores().forEach((group, score) -> scores.put(group, new Score(score.killed(), score.total(),
-                score.survivors().stream().map(mutant ->
-                        new Survivor(sources.relative(mutant.file()), mutant.line(), mutant.change())).toList())));
+        mutations.scores().forEach((group, score) -> scores.put(group,
+                new Score(faults(score.killed()), faults(score.survivors()))));
         try {
             Files.createDirectories(file.getParent());
             Files.writeString(file, mapper.writeValueAsString(new Content(mutations.sources(), scores)));
@@ -68,9 +67,8 @@ public final class JsonMutationStore implements MutationStore {
         try {
             Content content = mapper.readValue(Files.readString(file), Content.class);
             Map<String, MutationScore> scores = new TreeMap<>();
-            content.scores().forEach((group, score) -> scores.put(group, new MutationScore(score.killed(), score.total(),
-                    score.survivors().stream().map(found ->
-                            new Mutant(sources.resolve(found.file()), found.line(), found.change())).toList())));
+            content.scores().forEach((group, score) -> scores.put(group,
+                    new MutationScore(mutants(score.killed()), mutants(score.survivors()))));
             return Optional.of(new StoredMutations(new Mutations(content.sources(), scores), location,
                     sources().equals(content.sources())));
         } catch (JacksonException | NullPointerException e) {
@@ -79,5 +77,15 @@ public final class JsonMutationStore implements MutationStore {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    private List<Fault> faults(List<Mutant> mutants) {
+        return mutants.stream().map(mutant -> new Fault(sources.relative(mutant.file()), mutant.line(), mutant.change(),
+                mutant.code())).toList();
+    }
+
+    private List<Mutant> mutants(List<Fault> faults) {
+        return faults.stream().map(fault -> new Mutant(sources.resolve(fault.file()), fault.line(), fault.change(),
+                fault.code())).toList();
     }
 }

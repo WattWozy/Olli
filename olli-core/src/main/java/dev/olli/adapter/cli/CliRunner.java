@@ -9,6 +9,7 @@ import dev.olli.application.MutationReport;
 import dev.olli.application.RedFirst;
 import dev.olli.application.RedReport;
 import dev.olli.application.port.out.ReportSink;
+import dev.olli.domain.mutation.UngatedUseCase;
 import dev.olli.domain.trace.TestType;
 import dev.olli.domain.trace.TraceRow;
 import java.io.PrintStream;
@@ -50,6 +51,10 @@ public final class CliRunner {
             case TRACE -> trace(report, arguments.query());
             case COVER -> cover(report);
             case MUTATE -> mutate(report);
+            case UNGATED -> {
+                reports.ungated(UngatedUseCase.in(report.graph()));
+                yield OK;
+            }
             case RED -> red(report, arguments.query());
         };
     }

@@ -1,16 +1,15 @@
 package dev.olli.application;
 
-import dev.olli.domain.mutation.MutationGate;
-import dev.olli.domain.mutation.MutationScore;
+import dev.olli.domain.mutation.Judgement;
 import java.util.Map;
 
 /**
- * @param scores   by class name of the test group
- * @param problems why test groups could not be measured, by class name
+ * @param judgement of the test groups that could be measured
+ * @param problems  why the others could not be, by class name
  */
-public record MutationReport(MutationGate gate, Map<String, MutationScore> scores, Map<String, String> problems) {
+public record MutationReport(int sharedMinimum, Judgement judgement, Map<String, String> problems) {
 
     public boolean passed() {
-        return problems.isEmpty() && scores.values().stream().allMatch(gate::accepts);
+        return problems.isEmpty() && judgement.accepted();
     }
 }

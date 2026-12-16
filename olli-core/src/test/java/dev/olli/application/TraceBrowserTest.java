@@ -92,7 +92,7 @@ class TraceBrowserTest {
         var check = new CheckProject(() -> new Outcome<>(List.of(GLOSSARY), List.of()),
                 () -> new Outcome<>(List.copyOf(scenarios), List.of()),
                 () -> new Outcome<>(new DeclaredTypes(List.copyOf(tests), List.copyOf(code)), List.of()),
-                Optional::empty, Optional::empty, new MutationGate(80));
+                Optional::empty, Optional::empty, new MutationGate(80, List.of()));
         return new TraceBrowser(check, file -> List.of("source of " + file),
                 (specId, step) -> specId.equals("INV-1") ? List.of(new LineLink(CODE, "a.X", 7)) : List.of());
     }

@@ -13,17 +13,17 @@ Spec files, glossary, trace graph, CI invariants.
 
 **Done when:** a hand-written spec + test group + use case is parsed, linked in the trace graph, and CI fails on orphan specs/tests/use cases.
 
-## v1: Verification
-- Done: predicate type checking (ADR 0025), needed by SPEC-05
-- Done: SPEC-05, SPEC-06, SPEC-07 (contradiction, redundancy, completeness on predicates)
-- Done: CODE-04, CODE-05 (coverage-derived mapping, orphan code; ADR 0032)
-- Done: CODE-06 (shared code and where it conflicts; ADR 0035)
-- Done: TEST-05 (red first; ADR 0036)
-- Done: TEST-06 (mutation gate; ADR 0037)
-- REL-01 (query "which use cases lack mutation-gated tests?"; "which specs touch X?" is done for classes and interfaces)
-- Done: UI-01 to UI-05 (read-only web UI on declared links)
-- Deferred: UI-06 (hover links), until ADR 0034 is decided
+## v1: Verification (done 2026-12-16)
+- Predicate type checking (ADR 0025), needed by SPEC-05
+- SPEC-05, SPEC-06, SPEC-07 (contradiction, redundancy, completeness on predicates; ADRs 0026, 0027)
+- CODE-04, CODE-05 (coverage-derived mapping, orphan code; ADR 0032)
+- CODE-06 (shared code and where it conflicts; ADR 0035)
+- TEST-05 (red first; ADR 0036), TEST-06 (mutation gate; ADR 0037)
+- REL-01 ("which specs touch X?", ADR 0035; "which use cases lack mutation-gated tests?", ADR 0038)
+- UI-01 to UI-05 (read-only web UI on declared links)
 - First fixture for SPEC-05: `specs/example/fixtures/contradiction/`
+
+Moved to the backlog: UI-06.
 
 ## v2: Local generation
 - TEST-03, TEST-04, TEST-07 (blind test generation + review)
@@ -37,3 +37,5 @@ Spec files, glossary, trace graph, CI invariants.
 
 ## Backlog (parked on purpose)
 - **Legacy onboarding:** reverse-engineer specs + glossary from an existing codebase to populate the columns.
+- **UI-06 (hover links):** deferred until ADR 0034 is decided.
+- **Faster coverage:** one JVM for all test groups, and measuring only what changed (ADR 0033).

@@ -4,6 +4,7 @@ import dev.olli.application.CheckReport;
 import dev.olli.application.CoverReport;
 import dev.olli.application.MutationReport;
 import dev.olli.application.RedReport;
+import dev.olli.domain.mutation.UngatedUseCase;
 import dev.olli.domain.trace.TraceRow;
 import java.util.List;
 
@@ -18,4 +19,6 @@ public interface ReportSink {
     void red(RedReport report);
 
     void mutate(MutationReport report);
+
+    void ungated(List<UngatedUseCase> useCases);
 }

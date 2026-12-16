@@ -8,6 +8,7 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
@@ -19,6 +20,7 @@ import tools.jackson.databind.ObjectMapper;
 /** TEST-06 from command to check. A small Java program writes the report PIT would write; CI runs the real one. */
 class MutationAcceptanceTest {
 
+    private static final String PAY = "package shop; @dev.olli.annotations.Spec(\"A-1\") class Pay {\n  int line2;\n}\n";
     private static final String KILLED = mutation("true", "KILLED", 1);
     private static final String SURVIVED = mutation("false", "SURVIVED", 2);
     private static final String NOT_COVERED = mutation("false", "NO_COVERAGE", 3);
@@ -51,16 +53,17 @@ class MutationAcceptanceTest {
                     # When order.paid
                     # Then order.late = false
                 """);
-        write("code/shop/Pay.java", "package shop; @dev.olli.annotations.Spec(\"A-1\") class Pay {}");
+        write("code/shop/Pay.java", PAY);
         write("test/shop/PayTest.java", "package shop; @dev.olli.annotations.Spec(\"A-1\") class PayTest { @Test void t() {} }");
         write("FakePit.java", """
                 import java.nio.file.*;
                 class FakePit {
                     public static void main(String[] args) throws Exception {
-                        if (!args[0].equals("shop.PayTest")) throw new IllegalArgumentException(args[0]);
-                        if (!Files.exists(Path.of("mutations.xml"))) return;
+                        Path own = Path.of(args[0] + ".xml");
+                        Path found = Files.exists(own) ? own : Path.of("mutations.xml");
+                        if (!Files.exists(found)) return;
                         Path report = Files.createDirectories(Path.of(args[1], "202612161200"));
-                        Files.copy(Path.of("mutations.xml"), report.resolve("mutations.xml"));
+                        Files.copy(found, report.resolve("mutations.xml"));
                     }
                 }
                 """);
@@ -99,27 +102,29 @@ class MutationAcceptanceTest {
 
     /** Code the group does not run says nothing about its tests; CODE-05 reports it. */
     @Test
-    void scoresOnlyMutationsInCodeTheGroupRuns() throws IOException {
-        report(KILLED, KILLED, KILLED, KILLED, SURVIVED, NOT_COVERED);
+    void judgesOnlyMutationsInCodeTheGroupRuns() throws IOException {
+        report(KILLED, KILLED, NOT_COVERED);
         Result mutate = olli("mutate");
 
-        assertThat(mutate.out()).contains("80%").contains("shop.PayTest").contains("OK");
+        assertThat(mutate.out()).contains("shop.PayTest notices 2 of 2 faults").contains("OK");
         assertThat(mutate.exitCode()).isZero();
         assertThat(olli("check").exitCode()).isZero();
-        assertThat(olli("trace", "A-1").out()).contains("mutation  80% (4 of 5)");
+        assertThat(olli("trace", "A-1").out()).contains("mutation  100% (2 of 2), accepted");
         JsonNode json = new ObjectMapper().readTree(olli("trace", "A-1", "--format", "json").out());
-        assertThat(json.at("/0/mutationScore").asInt()).isEqualTo(80);
+        assertThat(json.at("/0/mutationScore").asInt()).isEqualTo(100);
+        assertThat(json.at("/0/mutationGated").asBoolean()).isTrue();
     }
 
     @Test
-    void aWeakTestGroupFailsMutateAndCheckUntilItImproves() throws IOException {
+    void aSurvivorFailsMutateAndCheckUntilItIsNoticed() throws IOException {
         report(KILLED, SURVIVED);
         Result mutate = olli("mutate");
-        assertThat(mutate.out()).contains("50%").containsPattern("Pay.java:2 negated conditional").contains("FAILED");
+        assertThat(mutate.out()).containsPattern("not noticed: .*Pay.java:2 negated conditional").contains("FAILED");
         assertThat(mutate.exitCode()).isEqualTo(1);
 
         Result check = olli("check");
-        assertThat(check.out()).containsPattern("ERROR .*PayTest.java:1 \\[TEST-06\\] mutation score of shop.PayTest is 50%, below 80%");
+        assertThat(check.out()).containsPattern("ERROR .*PayTest.java:1 \\[TEST-06\\] shop.PayTest does not notice faults"
+                + " in code that only A-1 covers: .*Pay.java:2");
         assertThat(check.exitCode()).isEqualTo(1);
 
         // The failing gate must not block the next measurement.
@@ -128,24 +133,80 @@ class MutationAcceptanceTest {
         assertThat(olli("check").exitCode()).isZero();
     }
 
+    /** Both groups run line 2 of Pay. */
     @Test
-    void theMinimumIsConfigurable() throws IOException {
-        report(KILLED, SURVIVED);
-        olli("mutate");
-        config("    minimum-score: 50\n");
-        assertThat(olli("check").exitCode()).isZero();
+    void sharedLinesOnlyNeedTheMinimum() throws IOException {
+        Files.writeString(project.resolve("specs/shop.feature"), """
 
-        config("    minimum-score: 120\n");
+                  @context:shop @owner:o @source:s @id:A-2 @status:approved
+                  Scenario: Other case
+                    Given a
+                    When b
+                    Then c
+                    # compiled
+                    # Given order.late = false
+                    # When order.paid
+                    # Then order.late = false
+                """, StandardOpenOption.APPEND);
+        write("code/shop/Pay.java", PAY.replace("\"A-1\"", "{\"A-1\", \"A-2\"}"));
+        write("test/shop/OtherTest.java", "package shop; @dev.olli.annotations.Spec(\"A-2\") class OtherTest { @Test void t() {} }");
+        report(SURVIVED.replace("false", "true"), SURVIVED);
+        Files.copy(project.resolve("mutations.xml"), project.resolve("shop.OtherTest.xml"));
+
+        Result mutate = olli("mutate");
+        assertThat(mutate.out()).contains("shared lines: 50%, minimum 80%").contains("FAILED");
+        config("    shared-minimum-score: 50\n");
+        assertThat(olli("check").exitCode()).as("only the minimum changed").isZero();
+
+        config("    shared-minimum-score: 120\n");
         Result invalid = olli("check");
         assertThat(invalid.err()).contains("120");
         assertThat(invalid.exitCode()).isEqualTo(2);
     }
 
     @Test
+    void equivalentMutantsAreAllowedWithAReasonAndShown() throws IOException {
+        report(KILLED, SURVIVED);
+        olli("mutate");
+        String entry = "    equivalent-mutants:\n      - {class: shop.Pay, code: 'int line2;', change: negated conditional%s}\n";
+        config(entry.formatted(", reason: nobody reads it"));
+
+        Result check = olli("check");
+        assertThat(check.out()).contains("Faults allowed as equivalent:")
+                .containsPattern("Pay.java:2 negated conditional: nobody reads it");
+        assertThat(check.exitCode()).isZero();
+        assertThat(new ObjectMapper().readTree(olli("check", "--format", "json").out())
+                .at("/equivalentMutants/0/reason").asString()).isEqualTo("nobody reads it");
+
+        config(entry.formatted(""));
+        Result withoutReason = olli("check");
+        assertThat(withoutReason.err()).contains("reason");
+        assertThat(withoutReason.exitCode()).isEqualTo(2);
+    }
+
+    /** The REL-01 query. */
+    @Test
+    void listsUseCasesWithoutMutationGatedTests() throws IOException {
+        Result unmeasured = olli("ungated");
+        assertThat(unmeasured.out()).contains("shop.Pay").contains("A-1: no current mutation score");
+        assertThat(unmeasured.exitCode()).isZero();
+
+        report(SURVIVED);
+        olli("mutate");
+        assertThat(olli("ungated").out()).contains("A-1: its tests fail the gate");
+        assertThat(new ObjectMapper().readTree(olli("ungated", "--format", "json").out()).at("/0/name").asString())
+                .isEqualTo("shop.Pay");
+
+        report(KILLED);
+        olli("mutate");
+        assertThat(olli("ungated").out()).contains("every use case has mutation-gated tests");
+    }
+
+    @Test
     void scoresOfChangedSourcesAreNotUsed() throws IOException {
         report(SURVIVED);
         olli("mutate");
-        write("code/shop/Pay.java", "package shop; @dev.olli.annotations.Spec(\"A-1\") class Pay { }");
+        write("code/shop/Pay.java", PAY + " ");
 
         Result check = olli("check");
         assertThat(check.out()).contains("run 'olli mutate'");
@@ -176,7 +237,8 @@ class MutationAcceptanceTest {
 
         assertThat(json.get("passed").asBoolean()).isFalse();
         assertThat(json.at("/testGroups/0/score").asInt()).isEqualTo(50);
+        assertThat(json.at("/testGroups/0/accepted").asBoolean()).isFalse();
         assertThat(json.at("/testGroups/0/survivors/0/line").asInt()).isEqualTo(2);
-        assertThat(List.of(json.at("/minimum").asInt())).containsExactly(80);
+        assertThat(List.of(json.at("/sharedMinimum").asInt())).containsExactly(80);
     }
 }

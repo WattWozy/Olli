@@ -1,20 +1,17 @@
 package dev.olli.domain.mutation;
 
 import java.util.List;
+import java.util.stream.Stream;
 
-/**
- * How many faults in the code it runs a test group notices.
- *
- * @param survivors the faults it did not notice
- */
-public record MutationScore(int killed, int total, List<Mutant> survivors) {
+/** Which faults in the code it runs a test group noticed. {@link MutationGate} decides whether that is enough. */
+public record MutationScore(List<Mutant> killed, List<Mutant> survivors) {
 
     public MutationScore {
+        killed = List.copyOf(killed);
         survivors = List.copyOf(survivors);
     }
 
-    /** Rounded down, so a score is never shown as reaching a minimum it misses. */
-    public int percent() {
-        return total == 0 ? 0 : (int) (100L * killed / total);
+    Stream<Mutant> all() {
+        return Stream.concat(killed.stream(), survivors.stream());
     }
 }

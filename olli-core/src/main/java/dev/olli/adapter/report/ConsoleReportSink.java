@@ -6,6 +6,8 @@ import dev.olli.application.MutationReport;
 import dev.olli.application.RedReport;
 import dev.olli.application.port.out.ReportSink;
 import dev.olli.domain.finding.Finding;
+import dev.olli.domain.mutation.UngatedUseCase;
+import dev.olli.domain.mutation.Verdict.Allowed;
 import dev.olli.domain.trace.CodeType;
 import dev.olli.domain.trace.TestType;
 import dev.olli.domain.trace.TraceRow;
@@ -42,6 +44,12 @@ public final class ConsoleReportSink implements ReportSink {
             report.graph().sharedCode().forEach(shared -> out.println("  " + shared.file() + " lines "
                     + String.join(", ", shared.lines()) + ": " + String.join(", ", shared.specIds())));
         }
+        List<Allowed> allowed = rows.stream().flatMap(row -> row.mutation().stream())
+                .flatMap(verdict -> verdict.allowed().stream()).distinct().toList();
+        if (!allowed.isEmpty()) {
+            out.println("Faults allowed as equivalent:");
+            allowed.forEach(found -> out.println("  " + found.mutant() + ": " + found.reason()));
+        }
         out.println((report.passed() ? "OK: " : "FAILED: ")
                 + count(report.errors(), "error") + ", " + count(report.warnings(), "warning")
                 + ", " + count(report.hints(), "hint"));
@@ -61,8 +69,8 @@ public final class ConsoleReportSink implements ReportSink {
                         "  runs      " + file + " (" + count(footprint.lines().in(file).size(), "line") + ")"));
                 footprint.interfaces().forEach(name -> out.println("  touches   " + name));
             });
-            row.mutation().ifPresent(score -> out.println(
-                    "  mutation  " + score.percent() + "% (" + score.killed() + " of " + score.total() + ")"));
+            row.mutation().ifPresent(verdict -> out.println("  mutation  " + verdict.percent() + "% (" + verdict.killed()
+                    + " of " + verdict.total() + "), " + (verdict.accepted() ? "accepted" : "rejected")));
         }
     }
 
@@ -94,13 +102,33 @@ public final class ConsoleReportSink implements ReportSink {
             out.println("FAILED  " + group);
             problem.lines().forEach(line -> out.println("  " + line));
         });
-        report.scores().forEach((group, score) -> {
-            out.println((report.gate().accepts(score) ? "OK      " : "FAILED  ") + score.percent() + "% " + group
-                    + " notices " + score.killed() + " of " + count(score.total(), "fault"));
-            score.survivors().forEach(mutant -> out.println("  not noticed: " + mutant));
+        report.judgement().verdicts().forEach((group, verdict) -> {
+            out.println((verdict.accepted() ? "OK      " : "FAILED  ") + group
+                    + " notices " + verdict.killed() + " of " + count(verdict.total(), "fault"));
+            verdict.ownSurvivors().forEach(mutant ->
+                    out.println("  not noticed: " + mutant + " (only this spec's tests run the line)"));
+            if (verdict.sharedTotal() > 0) {
+                out.println("  shared lines: " + verdict.sharedPercent() + "%, minimum " + report.sharedMinimum() + "%");
+            }
+            verdict.sharedSurvivors().forEach(mutant -> out.println("  not noticed: " + mutant + " (shared line)"));
+            verdict.allowed().forEach(allowed ->
+                    out.println("  allowed as equivalent: " + allowed.mutant() + ": " + allowed.reason()));
         });
-        out.println((report.passed() ? "OK: " : "FAILED: ") + "minimum score " + report.gate().minimum() + "%"
-                + (report.problems().isEmpty() ? "" : ", no scores were saved"));
+        report.judgement().unused().forEach(entry ->
+                out.println("Allowed as equivalent but matches no surviving fault, remove it: " + entry));
+        out.println((report.passed() ? "OK" : "FAILED")
+                + (report.problems().isEmpty() ? "" : ": no scores were saved"));
+    }
+
+    @Override
+    public void ungated(List<UngatedUseCase> useCases) {
+        if (useCases.isEmpty()) {
+            out.println("OK: every use case has mutation-gated tests");
+        }
+        useCases.forEach(useCase -> {
+            out.println(useCase.name() + " (" + useCase.location() + ")");
+            useCase.reasons().forEach(reason -> out.println("  " + reason));
+        });
     }
 
     private static long distinctUseCases(List<TraceRow> rows) {
