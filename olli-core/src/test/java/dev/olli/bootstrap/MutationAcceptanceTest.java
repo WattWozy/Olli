@@ -8,6 +8,7 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.List;
 import java.util.stream.Stream;
@@ -21,9 +22,9 @@ import tools.jackson.databind.ObjectMapper;
 class MutationAcceptanceTest {
 
     private static final String PAY = "package shop; @dev.olli.annotations.Spec(\"A-1\") class Pay {\n  int line2;\n}\n";
-    private static final String KILLED = mutation("true", "KILLED", 1);
-    private static final String SURVIVED = mutation("false", "SURVIVED", 2);
-    private static final String NOT_COVERED = mutation("false", "NO_COVERAGE", 3);
+    private static final String KILLED = mutation("true", "KILLED", 1, 1);
+    private static final String SURVIVED = mutation("false", "SURVIVED", 2, 2);
+    private static final String NOT_COVERED = mutation("false", "NO_COVERAGE", 3, 3);
 
     private record Result(int exitCode, String out, String err) {
     }
@@ -70,9 +71,9 @@ class MutationAcceptanceTest {
         config("", Path.of(System.getProperty("java.home"), "bin", "java").toString(), "FakePit.java", "{group}", "{report}");
     }
 
-    private static String mutation(String detected, String status, int line) {
+    private static String mutation(String detected, String status, int line, int index) {
         return "<mutation detected='" + detected + "' status='" + status + "'><sourceFile>Pay.java</sourceFile>"
-                + "<mutatedClass>shop.Pay$Inner</mutatedClass><lineNumber>" + line
+                + "<mutatedClass>shop.Pay$Inner</mutatedClass><index>" + index + "</index><lineNumber>" + line
                 + "</lineNumber><description>negated conditional</description></mutation>";
     }
 
@@ -135,7 +136,7 @@ class MutationAcceptanceTest {
 
     /** Both groups run line 2 of Pay. */
     @Test
-    void sharedLinesOnlyNeedTheMinimum() throws IOException {
+    void sharedLinesNeedTheMinimumAndEveryFaultNoticedBySomeone() throws IOException {
         Files.writeString(project.resolve("specs/shop.feature"), """
 
                   @context:shop @owner:o @source:s @id:A-2 @status:approved
@@ -150,13 +151,25 @@ class MutationAcceptanceTest {
                 """, StandardOpenOption.APPEND);
         write("code/shop/Pay.java", PAY.replace("\"A-1\"", "{\"A-1\", \"A-2\"}"));
         write("test/shop/OtherTest.java", "package shop; @dev.olli.annotations.Spec(\"A-2\") class OtherTest { @Test void t() {} }");
-        report(SURVIVED.replace("false", "true"), SURVIVED);
+        String otherKilled = mutation("true", "KILLED", 2, 5);
+        report(SURVIVED, mutation("false", "SURVIVED", 2, 5));
         Files.copy(project.resolve("mutations.xml"), project.resolve("shop.OtherTest.xml"));
+        report(SURVIVED, otherKilled);
 
         Result mutate = olli("mutate");
         assertThat(mutate.out()).contains("shared lines: 50%, minimum 80%").contains("FAILED");
-        config("    shared-minimum-score: 50\n");
-        assertThat(olli("check").exitCode()).as("only the minimum changed").isZero();
+        config("    shared-minimum-score: 50\n", Path.of(System.getProperty("java.home"), "bin", "java").toString(), "FakePit.java",
+                "{group}", "{report}");
+        Result unnoticed = olli("check");
+        assertThat(unnoticed.out()).containsPattern("Pay.java:2 \\[TEST-06\\] no spec's tests notice this fault in shared code");
+        assertThat(mutate.out()).contains("noticed by no spec's tests: ");
+        assertThat(unnoticed.exitCode()).isEqualTo(1);
+
+        report(SURVIVED.replace("SURVIVED", "KILLED").replace("false", "true"), otherKilled);
+        Files.copy(project.resolve("mutations.xml"), project.resolve("shop.OtherTest.xml"), StandardCopyOption.REPLACE_EXISTING);
+        report(SURVIVED, otherKilled);
+        olli("mutate");
+        assertThat(olli("check").exitCode()).as("the other spec's tests notice it").isZero();
 
         config("    shared-minimum-score: 120\n");
         Result invalid = olli("check");

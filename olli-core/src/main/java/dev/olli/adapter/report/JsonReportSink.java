@@ -49,7 +49,7 @@ public final class JsonReportSink implements ReportSink {
     }
 
     /** @param shared whether other specs' tests run the line too */
-    record Survivor(String file, int line, String change, boolean shared) {
+    record Survivor(String file, int line, String change, boolean shared, boolean noticedByOthers) {
     }
 
     record Equivalent(String file, int line, String change, String reason) {
@@ -110,16 +110,17 @@ public final class JsonReportSink implements ReportSink {
         List<Scored> groups = report.judgement().verdicts().entrySet().stream().map(entry -> {
             Verdict verdict = entry.getValue();
             return new Scored(entry.getKey(), verdict.accepted(), verdict.percent(), verdict.killed(), verdict.total(),
-                    Stream.concat(verdict.ownSurvivors().stream().map(mutant -> survivor(mutant, false)),
-                            verdict.sharedSurvivors().stream().map(mutant -> survivor(mutant, true))).toList(),
+                    Stream.concat(verdict.ownSurvivors().stream().map(mutant -> survivor(mutant, false, false)),
+                            verdict.sharedSurvivors().stream().map(mutant ->
+                                    survivor(mutant, true, !verdict.unnoticed().contains(mutant)))).toList(),
                     verdict.allowed().stream().map(JsonReportSink::equivalent).toList());
         }).toList();
         out.println(writer.writeValueAsString(
                 new Mutate(report.passed(), report.sharedMinimum(), groups, report.problems())));
     }
 
-    private static Survivor survivor(Mutant mutant, boolean shared) {
-        return new Survivor(mutant.file(), mutant.line(), mutant.change(), shared);
+    private static Survivor survivor(Mutant mutant, boolean shared, boolean noticed) {
+        return new Survivor(mutant.file(), mutant.line(), mutant.change(), shared, noticed);
     }
 
     private static Equivalent equivalent(Allowed allowed) {

@@ -110,7 +110,9 @@ public final class ConsoleReportSink implements ReportSink {
             if (verdict.sharedTotal() > 0) {
                 out.println("  shared lines: " + verdict.sharedPercent() + "%, minimum " + report.sharedMinimum() + "%");
             }
-            verdict.sharedSurvivors().forEach(mutant -> out.println("  not noticed: " + mutant + " (shared line)"));
+            verdict.sharedSurvivors().stream().filter(mutant -> !verdict.unnoticed().contains(mutant))
+                    .forEach(mutant -> out.println("  not noticed: " + mutant + " (shared line, another spec's tests notice it)"));
+            verdict.unnoticed().forEach(mutant -> out.println("  noticed by no spec's tests: " + mutant));
             verdict.allowed().forEach(allowed ->
                     out.println("  allowed as equivalent: " + allowed.mutant() + ": " + allowed.reason()));
         });

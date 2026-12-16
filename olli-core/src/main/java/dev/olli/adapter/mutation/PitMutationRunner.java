@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
@@ -106,15 +107,17 @@ public final class PitMutationRunner implements MutationRunner {
         String fileName = text(mutation, "sourceFile");
         int line = Integer.parseInt(text(mutation, "lineNumber"));
         String change = text(mutation, "description");
+        String id = Stream.of("mutatedClass", "mutatedMethod", "methodDescription", "mutator", "index", "lineNumber")
+                .map(name -> text(mutation, name)).collect(Collectors.joining(" "));
         Optional<Path> file = SourceFiles.sourceOf(codeRoots, packagePath, fileName);
         if (file.isEmpty()) {
-            return new Mutant(codeRoots.getFirst().resolve(packagePath).resolve(fileName).toString(), line, change, "");
+            return new Mutant(id, codeRoots.getFirst().resolve(packagePath).resolve(fileName).toString(), line, change, "");
         }
         if (!sources.containsKey(file.get())) {
             sources.put(file.get(), Files.readAllLines(file.get()));
         }
         List<String> lines = sources.get(file.get());
-        return new Mutant(file.get().toString(), line, change,
+        return new Mutant(id, file.get().toString(), line, change,
                 line >= 1 && line <= lines.size() ? lines.get(line - 1).strip() : "");
     }
 

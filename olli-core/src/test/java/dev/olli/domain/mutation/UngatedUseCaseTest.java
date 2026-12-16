@@ -20,8 +20,8 @@ class UngatedUseCaseTest {
 
     private static final SourceLocation HERE = new SourceLocation("f", 1);
     private static final CodeType BILLING = useCase("Billing");
-    private static final Verdict ACCEPTED = new Verdict(List.of(), List.of(), List.of(), 1, 1, 0, 0, true);
-    private static final Verdict REJECTED = new Verdict(List.of(), List.of(), List.of(), 0, 1, 0, 0, false);
+    private static final Verdict ACCEPTED = new Verdict(List.of(), List.of(), List.of(), List.of(), 1, 1, 0, 0, true);
+    private static final Verdict REJECTED = new Verdict(List.of(), List.of(), List.of(), List.of(), 0, 1, 0, 0, false);
 
     private static CodeType useCase(String name) {
         return new CodeType(name, HERE, Optional.empty(), true, Kind.CLASS, List.of(), List.of());

@@ -28,7 +28,7 @@ public final class JsonMutationStore implements MutationStore {
     record Score(List<Fault> killed, List<Fault> survivors) {
     }
 
-    record Fault(String file, int line, String change, String code) {
+    record Fault(String id, String file, int line, String change, String code) {
     }
 
     private final JsonMapper mapper = JsonMapper.builder().build();
@@ -80,12 +80,12 @@ public final class JsonMutationStore implements MutationStore {
     }
 
     private List<Fault> faults(List<Mutant> mutants) {
-        return mutants.stream().map(mutant -> new Fault(sources.relative(mutant.file()), mutant.line(), mutant.change(),
+        return mutants.stream().map(mutant -> new Fault(mutant.id(), sources.relative(mutant.file()), mutant.line(), mutant.change(),
                 mutant.code())).toList();
     }
 
     private List<Mutant> mutants(List<Fault> faults) {
-        return faults.stream().map(fault -> new Mutant(sources.resolve(fault.file()), fault.line(), fault.change(),
+        return faults.stream().map(fault -> new Mutant(fault.id(), sources.resolve(fault.file()), fault.line(), fault.change(),
                 fault.code())).toList();
     }
 }

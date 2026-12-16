@@ -13,11 +13,11 @@ import dev.olli.domain.spec.SpecStatus;
 import dev.olli.domain.trace.TestType;
 import dev.olli.domain.trace.TraceGraph;
 import dev.olli.domain.trace.TraceRow;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
@@ -30,11 +30,20 @@ class MutationGateTest {
             new EquivalentMutant("shop.Invoice", "code 1", "negated conditional", "both branches do the same");
 
     private static Mutant on(int line) {
-        return new Mutant("src/shop/Invoice.java", line, "negated conditional", "code " + line);
+        return mutant(line, 0);
+    }
+
+    private static Mutant mutant(int line, int number) {
+        return new Mutant(line + "#" + number, "src/shop/Invoice.java", line, "negated conditional", "code " + line);
     }
 
     private static List<Mutant> times(int count, int line) {
-        return Collections.nCopies(count, on(line));
+        return range(0, count, line);
+    }
+
+    /** Different faults on one line, numbered from {@code from}. */
+    private static List<Mutant> range(int from, int count, int line) {
+        return IntStream.range(from, from + count).mapToObj(number -> mutant(line, number)).toList();
     }
 
     private static MutationScore score(List<Mutant> killed, List<Mutant> survivors) {
@@ -65,7 +74,7 @@ class MutationGateTest {
     private static Outcome<TraceGraph> shared(MutationScore score) {
         Map<String, MutationScore> scores = new LinkedHashMap<>();
         scores.put("a.T", score);
-        scores.put("a.U", score(times(10, 2), List.of()));
+        scores.put("a.U", score(times(1000, 2), List.of()));
         return apply(GATE, stored(scores), row("INV-1", SpecStatus.APPROVED, "a.T"), row("INV-2", SpecStatus.APPROVED, "a.U"));
     }
 
@@ -83,7 +92,7 @@ class MutationGateTest {
     /** 99% is not enough where no other spec's tests could notice. */
     @Test
     void oneSurvivorOnALineOfOneSpecFails() {
-        var outcome = alone(GATE, score(times(99, 1), times(1, 1)));
+        var outcome = alone(GATE, score(range(1, 99, 1), times(1, 1)));
 
         assertThat(outcome.findings()).singleElement().satisfies(finding -> {
             assertThat(finding.severity()).isEqualTo(Severity.ERROR);
@@ -98,8 +107,8 @@ class MutationGateTest {
 
     @Test
     void sharedLinesNeedTheMinimum() {
-        assertThat(shared(score(times(4, 2), times(1, 2))).findings()).isEmpty();
-        assertThat(shared(score(times(799, 2), times(201, 2))).findings()).singleElement().satisfies(finding -> {
+        assertThat(shared(score(range(1, 4, 2), times(1, 2))).findings()).isEmpty();
+        assertThat(shared(score(range(201, 799, 2), times(201, 2))).findings()).singleElement().satisfies(finding -> {
             assertThat(finding.severity()).isEqualTo(Severity.ERROR);
             assertThat(finding.message()).startsWith("a.T notices 79% of the faults in code shared with other specs, "
                     + "below 80%: src/shop/Invoice.java:2 negated conditional");
@@ -109,17 +118,62 @@ class MutationGateTest {
     /** Killed faults on shared lines must not hide survivors elsewhere, and the other way round. */
     @Test
     void bothRulesApplyToTheirOwnLines() {
-        var findings = shared(score(Stream.concat(times(50, 1).stream(), times(1, 2).stream()).toList(),
+        var findings = shared(score(Stream.concat(range(1, 50, 1).stream(), range(1, 1, 2).stream()).toList(),
                 List.of(on(1), on(2)))).findings();
 
         assertThat(findings).extracting(Finding::message).hasSize(2)
                 .anyMatch(message -> message.contains("only INV-1 covers")).anyMatch(message -> message.contains("50%"));
     }
 
+    /** Each spec reaches its minimum, but the fault would still go unnoticed. */
+    @Test
+    void aFaultOnASharedLineThatNobodyNoticesFails() {
+        Map<String, MutationScore> scores = new LinkedHashMap<>();
+        scores.put("a.T", score(range(1, 9, 2), times(1, 2)));
+        scores.put("a.U", score(range(1, 99, 2), times(1, 2)));
+        TraceRow[] rows = {row("INV-1", SpecStatus.APPROVED, "a.T"), row("INV-2", SpecStatus.APPROVED, "a.U")};
+        var outcome = apply(GATE, stored(scores), rows);
+
+        assertThat(outcome.findings()).singleElement().satisfies(finding -> {
+            assertThat(finding.severity()).isEqualTo(Severity.ERROR);
+            assertThat(finding.requirement()).isEqualTo("TEST-06");
+            assertThat(finding.location()).isEqualTo(new SourceLocation("src/shop/Invoice.java", 2));
+            assertThat(finding.message())
+                    .isEqualTo("no spec's tests notice this fault in shared code: negated conditional (INV-1, INV-2)");
+            assertThat(finding.subjects()).containsExactly("a.T", "INV-1", "a.U", "INV-2");
+        });
+        assertThat(outcome.value().rows()).noneMatch(row -> row.mutation().orElseThrow().accepted());
+
+        var allowed = new EquivalentMutant("Invoice", "code 2", "negated conditional", "r");
+        assertThat(apply(new MutationGate(80, List.of(allowed)), stored(scores), rows).findings()).isEmpty();
+    }
+
+    /** Faults of the same kind on one line are told apart: each group misses the one the other notices. */
+    @Test
+    void itIsEnoughThatOneSpecsTestsNoticeAFault() {
+        Map<String, MutationScore> scores = Map.of("a.T", score(range(1, 9, 2), times(1, 2)),
+                "a.U", score(Stream.concat(times(1, 2).stream(), range(2, 8, 2).stream()).toList(), range(1, 1, 2)));
+
+        assertThat(apply(GATE, stored(scores), row("INV-1", SpecStatus.APPROVED, "a.T"),
+                row("INV-2", SpecStatus.APPROVED, "a.U")).findings()).isEmpty();
+    }
+
+    /** A fault that some tests notice changes something observable, so it is not equivalent. */
+    @Test
+    void anEntryCannotExcuseAFaultThatOtherTestsNotice() {
+        var entry = new EquivalentMutant("Invoice", "code 2", "negated conditional", "r");
+        Map<String, MutationScore> scores = Map.of("a.T", score(List.of(), times(1, 2)), "a.U", score(times(1, 2), List.of()));
+        var findings = apply(new MutationGate(80, List.of(entry)), stored(scores), row("INV-1", SpecStatus.APPROVED, "a.T"),
+                row("INV-2", SpecStatus.APPROVED, "a.U")).findings();
+
+        assertThat(findings).extracting(Finding::message).hasSize(2).anyMatch(message -> message.contains("0%"))
+                .anyMatch(message -> message.contains("matches no"));
+    }
+
     /** A draft's tests are not judged, so they do not make a line shared either. */
     @Test
     void onlyApprovedSpecsCount() {
-        var outcome = apply(GATE, stored(Map.of("a.T", score(times(9, 1), times(1, 1)), "a.D", score(times(1, 1), times(5, 1)))),
+        var outcome = apply(GATE, stored(Map.of("a.T", score(range(1, 9, 1), times(1, 1)), "a.D", score(times(1, 1), range(1, 5, 1)))),
                 row("INV-1", SpecStatus.APPROVED, "a.T"), row("INV-2", SpecStatus.DRAFT, "a.D"));
 
         assertThat(outcome.findings()).extracting(Finding::message).singleElement().asString().contains("only INV-1 covers");
@@ -127,7 +181,7 @@ class MutationGateTest {
 
     @Test
     void anAllowedEquivalentMutantDoesNotCountAndIsShown() {
-        var outcome = alone(new MutationGate(80, List.of(ALLOWED)), score(times(1, 1), times(1, 1)));
+        var outcome = alone(new MutationGate(80, List.of(ALLOWED)), score(range(1, 1, 1), times(1, 1)));
 
         assertThat(outcome.findings()).isEmpty();
         var verdict = outcome.value().rows().getFirst().mutation().orElseThrow();
@@ -159,7 +213,7 @@ class MutationGateTest {
     @Test
     void warnsAboutAnEntryThatMatchesNothing() {
         var other = new EquivalentMutant("shop.Invoice", "changed code", "negated conditional", "r");
-        var outcome = alone(new MutationGate(80, List.of(other)), score(times(1, 1), times(1, 1)));
+        var outcome = alone(new MutationGate(80, List.of(other)), score(range(1, 1, 1), times(1, 1)));
 
         assertThat(outcome.findings()).filteredOn(finding -> finding.severity() == Severity.WARNING).singleElement()
                 .satisfies(finding -> assertThat(finding.message()).contains("matches no surviving fault").contains("changed code"));

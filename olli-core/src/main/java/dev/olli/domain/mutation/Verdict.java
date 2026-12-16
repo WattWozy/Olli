@@ -7,9 +7,11 @@ import java.util.List;
  *
  * @param ownSurvivors    faults it missed on lines that no other spec's tests run
  * @param sharedSurvivors faults it missed on lines that other specs' tests run too
+ * @param unnoticed       those shared survivors that every other spec's tests missed too
  * @param allowed         faults it missed that are known to be equivalent
  */
-public record Verdict(List<Mutant> ownSurvivors, List<Mutant> sharedSurvivors, List<Allowed> allowed,
+public record Verdict(List<Mutant> ownSurvivors, List<Mutant> sharedSurvivors, List<Mutant> unnoticed,
+                      List<Allowed> allowed,
                       int killed, int total, int sharedKilled, int sharedTotal, boolean accepted) {
 
     public record Allowed(Mutant mutant, String reason) {
