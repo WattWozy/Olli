@@ -2,6 +2,8 @@ package dev.olli.bootstrap;
 
 import dev.olli.application.ModelRole;
 import dev.olli.application.ModelRoute;
+import java.net.URI;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -39,7 +41,20 @@ record OlliProperties(List<String> specRoots, List<String> testRoots, List<Strin
     record Equivalent(@Name("class") String className, String code, String change, String reason) {
     }
 
-    /** Role to model routing (ORC-01). */
-    record Ai(@DefaultValue Map<ModelRole, ModelRoute> roles) {
+    /** Role to model routing (ORC-01). @param providers by the name that roles refer to */
+    record Ai(@DefaultValue Map<String, Provider> providers, @DefaultValue Map<ModelRole, ModelRoute> roles) {
     }
+
+    /** @param timeout for one whole answer */
+    record Provider(ProviderType type, @DefaultValue("http://localhost:11434") URI url,
+                    @DefaultValue("10m") Duration timeout) {
+
+        Provider {
+            if (type == null) {
+                throw new IllegalArgumentException("every entry of ai.providers needs a type");
+            }
+        }
+    }
+
+    enum ProviderType { OLLAMA }
 }

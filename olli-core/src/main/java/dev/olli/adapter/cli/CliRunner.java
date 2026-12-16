@@ -1,13 +1,16 @@
 package dev.olli.adapter.cli;
 
+import dev.olli.adapter.cli.CliArguments.Command;
 import dev.olli.application.CheckProject;
 import dev.olli.application.CheckReport;
 import dev.olli.application.CoverProject;
 import dev.olli.application.CoverReport;
+import dev.olli.application.ModelRouter;
 import dev.olli.application.MutateProject;
 import dev.olli.application.MutationReport;
 import dev.olli.application.RedFirst;
 import dev.olli.application.RedReport;
+import dev.olli.application.RoleStatus;
 import dev.olli.application.port.out.ReportSink;
 import dev.olli.domain.mutation.UngatedUseCase;
 import dev.olli.domain.trace.TestType;
@@ -27,21 +30,27 @@ public final class CliRunner {
     private final Supplier<CoverProject> coverProject;
     private final Supplier<RedFirst> redFirst;
     private final Supplier<MutateProject> mutateProject;
+    private final ModelRouter modelRouter;
     private final ReportSink reports;
     private final PrintStream err;
 
     /** Suppliers are used only when needed, because they need configuration other commands do without. */
     public CliRunner(CheckProject checkProject, Supplier<CoverProject> coverProject, Supplier<RedFirst> redFirst,
-                     Supplier<MutateProject> mutateProject, ReportSink reports, PrintStream err) {
+                     Supplier<MutateProject> mutateProject, ModelRouter modelRouter, ReportSink reports,
+                     PrintStream err) {
         this.checkProject = checkProject;
         this.coverProject = coverProject;
         this.redFirst = redFirst;
         this.mutateProject = mutateProject;
+        this.modelRouter = modelRouter;
         this.reports = reports;
         this.err = err;
     }
 
     public int run(CliArguments arguments) {
+        if (arguments.command() == Command.MODELS) {
+            return models();
+        }
         CheckReport report = checkProject.check();
         return switch (arguments.command()) {
             case CHECK -> {
@@ -56,7 +65,15 @@ public final class CliRunner {
                 yield OK;
             }
             case RED -> red(report, arguments.query());
+            case MODELS -> throw new IllegalStateException("handled above, it does not read the project");
         };
+    }
+
+    /** A role without a model is fine until something needs it. */
+    private int models() {
+        List<RoleStatus> roles = modelRouter.status();
+        reports.models(roles);
+        return roles.stream().allMatch(status -> status.problem().isEmpty()) ? OK : FAILED;
     }
 
     private int cover(CheckReport report) {

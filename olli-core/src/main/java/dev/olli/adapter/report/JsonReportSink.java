@@ -2,8 +2,10 @@ package dev.olli.adapter.report;
 
 import dev.olli.application.CheckReport;
 import dev.olli.application.CoverReport;
+import dev.olli.application.ModelRoute;
 import dev.olli.application.MutationReport;
 import dev.olli.application.RedReport;
+import dev.olli.application.RoleStatus;
 import dev.olli.application.port.out.ReportSink;
 import dev.olli.domain.coverage.Footprint;
 import dev.olli.domain.finding.Finding;
@@ -53,6 +55,9 @@ public final class JsonReportSink implements ReportSink {
     }
 
     record Equivalent(String file, int line, String change, String reason) {
+    }
+
+    record Role(String role, String provider, String model, boolean ready, String problem) {
     }
 
     record Ungated(String name, String file, int line, List<String> reasons) {
@@ -126,6 +131,13 @@ public final class JsonReportSink implements ReportSink {
     private static Equivalent equivalent(Allowed allowed) {
         Mutant mutant = allowed.mutant();
         return new Equivalent(mutant.file(), mutant.line(), mutant.change(), allowed.reason());
+    }
+
+    @Override
+    public void models(List<RoleStatus> roles) {
+        out.println(writer.writeValueAsString(roles.stream().map(status -> new Role(status.roleName(),
+                status.route().map(ModelRoute::provider).orElse(null), status.route().map(ModelRoute::model).orElse(null),
+                status.ready(), status.problem().orElse(null))).toList()));
     }
 
     @Override

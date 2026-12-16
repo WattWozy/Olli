@@ -232,6 +232,30 @@ class OlliAcceptanceTest {
         assertProblem(check(), "poet");
     }
 
+    @Test
+    void modelsShowsWhatEachRoleUses() throws IOException {
+        String[] roots = {"spec-roots: [specs]", "test-roots: [src/test/java]", "code-roots: [src/main/java]"};
+        Result unconfigured = olli("models", "--project", project.toString());
+        assertThat(unconfigured.out()).contains("code-generation").contains("not configured");
+        assertThat(unconfigured.exitCode()).isZero();
+
+        // Nothing listens on port 1.
+        config(roots[0], roots[1], roots[2], "ai: {providers: {local: {type: ollama, url: 'http://localhost:1'}}, "
+                + "roles: {code-generation: {provider: local, model: 'm:1@sha256:" + "a".repeat(64) + "'}}}");
+        Result unreachable = olli("models", "--project", project.toString());
+        assertThat(unreachable.out()).containsPattern("code-generation +local +m:1@sha256:a+")
+                .contains("cannot reach http://localhost:1");
+        assertThat(unreachable.exitCode()).isEqualTo(1);
+        JsonNode json = new ObjectMapper().readTree(
+                olli("models", "--format", "json", "--project", project.toString()).out());
+        assertThat(json.at("/4/role").asString()).isEqualTo("code-generation");
+        assertThat(json.at("/4/ready").asBoolean()).isFalse();
+        assertThat(check().exitCode()).as("check needs no model").isZero();
+
+        config(roots[0], roots[1], roots[2], "ai: {providers: {local: {type: magic}}}");
+        assertProblem(check(), "magic");
+    }
+
     private static void assertProblem(Result result, String message) {
         assertThat(result.err()).contains(message);
         assertThat(result.exitCode()).isEqualTo(2);

@@ -29,7 +29,8 @@ Moved to the backlog: UI-06.
 - TEST-03, TEST-04, TEST-07 (blind test generation + review)
 - CODE-02, CODE-03 (row-scoped code generation inside ARX)
 - REL-02, REL-04 (tests-first propagation, provenance)
-- ORC-01 – ORC-05
+- Done: ORC-01, ORC-02 (role to model routing, local models pinned by digest; ADR 0040)
+- ORC-03, ORC-04, ORC-05
 
 ## v3: Elicitation
 - SPEC-08, SPEC-09, SPEC-10 (Opus voice/chat elicitation, open questions, round-trip check)

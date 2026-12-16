@@ -2,10 +2,12 @@ package dev.olli.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 import dev.olli.application.port.out.ModelProvider;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 /** ORC-01: role to model routing is configuration. */
@@ -15,6 +17,11 @@ class ModelRouterTest {
         @Override
         public Response generate(Request request) {
             return new Response(name + " got " + request.prompt(), request.model());
+        }
+
+        @Override
+        public Optional<String> problemWith(String model) {
+            return model.equals("gone") ? Optional.of("not installed") : Optional.empty();
         }
     }
 
@@ -36,6 +43,20 @@ class ModelRouterTest {
                 .hasMessage("no model configured for role SPEC");
         assertThatThrownBy(() -> new ModelRouter(List.of(), Map.of(ModelRole.SPEC, new ModelRoute("x", "m")))
                 .generate(ModelRole.SPEC, "hi")).hasMessage("no model provider named 'x'");
+    }
+
+    @Test
+    void reportsWhetherEachRoleIsReady() {
+        var statuses = new ModelRouter(PROVIDERS, Map.of(
+                ModelRole.TEST_GENERATION, new ModelRoute("local", "small-2"),
+                ModelRole.CODE_GENERATION, new ModelRoute("local", "gone"),
+                ModelRole.SPEC, new ModelRoute("nobody", "m"))).status();
+
+        assertThat(statuses).extracting(RoleStatus::role).containsExactly(ModelRole.values());
+        assertThat(statuses).filteredOn(status -> status.route().isPresent()).extracting(RoleStatus::role, RoleStatus::problem)
+                .containsExactly(tuple(ModelRole.SPEC, Optional.of("no model provider named 'nobody'")),
+                        tuple(ModelRole.TEST_GENERATION, Optional.empty()),
+                        tuple(ModelRole.CODE_GENERATION, Optional.of("not installed")));
     }
 
     @Test

@@ -4,6 +4,7 @@ import dev.olli.application.CheckReport;
 import dev.olli.application.CoverReport;
 import dev.olli.application.MutationReport;
 import dev.olli.application.RedReport;
+import dev.olli.application.RoleStatus;
 import dev.olli.application.port.out.ReportSink;
 import dev.olli.domain.finding.Finding;
 import dev.olli.domain.mutation.UngatedUseCase;
@@ -120,6 +121,16 @@ public final class ConsoleReportSink implements ReportSink {
                 out.println("Allowed as equivalent but matches no surviving fault, remove it: " + entry));
         out.println((report.passed() ? "OK" : "FAILED")
                 + (report.problems().isEmpty() ? "" : ": no scores were saved"));
+    }
+
+    @Override
+    public void models(List<RoleStatus> roles) {
+        for (RoleStatus status : roles) {
+            String model = status.route().map(route -> route.provider() + "  " + route.model()).orElse("not configured");
+            out.printf("%-7s %-16s  %s%n", status.ready() ? "OK" : status.route().isPresent() ? "PROBLEM" : "-",
+                    status.roleName(), model);
+            status.problem().ifPresent(problem -> out.println("        " + problem));
+        }
     }
 
     @Override

@@ -7,6 +7,7 @@ import dev.olli.adapter.report.ConsoleReportSink;
 import dev.olli.adapter.report.JsonReportSink;
 import dev.olli.application.CheckProject;
 import dev.olli.application.CoverProject;
+import dev.olli.application.ModelRouter;
 import dev.olli.application.MutateProject;
 import dev.olli.application.RedFirst;
 import dev.olli.application.port.out.ReportSink;
@@ -32,7 +33,8 @@ public final class OlliApplication {
                 return new CliRunner(context.getBean(CheckProject.class),
                         context.getBeanProvider(CoverProject.class)::getObject,
                         context.getBeanProvider(RedFirst.class)::getObject,
-                        context.getBeanProvider(MutateProject.class)::getObject, reports, err).run(arguments);
+                        context.getBeanProvider(MutateProject.class)::getObject, context.getBean(ModelRouter.class),
+                        reports, err).run(arguments);
             }
         });
     }

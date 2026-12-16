@@ -10,6 +10,7 @@ public final class UsageException extends RuntimeException {
               olli red <spec ID> [--project DIR] [--format console|json]
               olli mutate [--project DIR] [--format console|json]
               olli ungated [--project DIR] [--format console|json]
+              olli models [--project DIR] [--format console|json]
               olli serve [--project DIR] [--port NUMBER]""";
 
     public UsageException(String problem) {

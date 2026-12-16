@@ -18,3 +18,10 @@ olli:
     # Faults no test can notice, each with a reason:
     # equivalent-mutants:
     #   - {class: com.example.Order, code: "the source line", change: "as reported by olli mutate", reason: "why"}
+  # Which model does which job (ADR 0040). "olli models" checks them and prints the digest to write.
+  # ai:
+  #   providers:
+  #     local: {type: ollama, url: "http://localhost:11434"}
+  #   roles:
+  #     test-generation: {provider: local, model: "name:tag@sha256:digest"}
+  #     code-generation: {provider: local, model: "name:tag@sha256:digest"}

@@ -6,6 +6,7 @@ import dev.olli.adapter.coverage.JacocoTestGroupRunner;
 import dev.olli.adapter.coverage.JsonCoverageStore;
 import dev.olli.adapter.mutation.JsonMutationStore;
 import dev.olli.adapter.mutation.PitMutationRunner;
+import dev.olli.adapter.ollama.OllamaModelProvider;
 import dev.olli.adapter.gherkin.GherkinSpecSource;
 import dev.olli.adapter.javasource.JavaDeclaredLinkSource;
 import dev.olli.adapter.yaml.YamlGlossarySource;
@@ -139,9 +140,13 @@ public class OlliConfiguration {
         return (specId, step) -> List.of();
     }
 
-    /** Every {@link ModelProvider} bean becomes available by name; v0 registers none (ADR 0017). */
+    /** Configured providers, plus every {@link ModelProvider} bean, are available by name (ADR 0017). */
     @Bean
     ModelRouter modelRouter(ObjectProvider<ModelProvider> providers, OlliProperties properties) {
-        return new ModelRouter(providers.orderedStream().toList(), properties.ai().roles());
+        List<ModelProvider> all = new ArrayList<>(providers.orderedStream().toList());
+        properties.ai().providers().forEach((name, provider) -> all.add(switch (provider.type()) {
+            case OLLAMA -> new OllamaModelProvider(name, provider.url(), provider.timeout());
+        }));
+        return new ModelRouter(all, properties.ai().roles());
     }
 }
