@@ -1,6 +1,7 @@
 package dev.olli.domain.trace;
 
 import dev.olli.domain.coverage.SharedCode;
+import dev.olli.domain.spec.SpecStatus;
 import java.util.List;
 
 /**
@@ -12,6 +13,16 @@ import java.util.List;
  */
 public record TraceGraph(List<TraceRow> rows, List<TestType> technicalTests, List<TestType> orphanTests,
                          List<CodeType> orphanUseCases, List<SharedCode> sharedCode) {
+
+    /** The test groups whose runs count: those of approved specs. */
+    public List<String> groupsToMeasure() {
+        return rows.stream().filter(row -> row.spec().status() == SpecStatus.APPROVED)
+                .flatMap(row -> row.testGroups().stream()).map(TestType::name).distinct().toList();
+    }
+
+    public TraceGraph withRows(List<TraceRow> rows) {
+        return withCoverage(rows, sharedCode);
+    }
 
     public TraceGraph withCoverage(List<TraceRow> rows, List<SharedCode> sharedCode) {
         return new TraceGraph(rows, technicalTests, orphanTests, orphanUseCases, sharedCode);

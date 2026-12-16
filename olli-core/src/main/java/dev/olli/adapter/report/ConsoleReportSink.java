@@ -2,6 +2,7 @@ package dev.olli.adapter.report;
 
 import dev.olli.application.CheckReport;
 import dev.olli.application.CoverReport;
+import dev.olli.application.MutationReport;
 import dev.olli.application.RedReport;
 import dev.olli.application.port.out.ReportSink;
 import dev.olli.domain.finding.Finding;
@@ -60,6 +61,8 @@ public final class ConsoleReportSink implements ReportSink {
                         "  runs      " + file + " (" + count(footprint.lines().in(file).size(), "line") + ")"));
                 footprint.interfaces().forEach(name -> out.println("  touches   " + name));
             });
+            row.mutation().ifPresent(score -> out.println(
+                    "  mutation  " + score.percent() + "% (" + score.killed() + " of " + score.total() + ")"));
         }
     }
 
@@ -83,6 +86,21 @@ public final class ConsoleReportSink implements ReportSink {
                     + " passes against the current code, so it asks for nothing new";
             case NOT_RUN -> "REJECTED: " + report.testGroup() + " did not run, so it is not red";
         });
+    }
+
+    @Override
+    public void mutate(MutationReport report) {
+        report.problems().forEach((group, problem) -> {
+            out.println("FAILED  " + group);
+            problem.lines().forEach(line -> out.println("  " + line));
+        });
+        report.scores().forEach((group, score) -> {
+            out.println((report.gate().accepts(score) ? "OK      " : "FAILED  ") + score.percent() + "% " + group
+                    + " notices " + score.killed() + " of " + count(score.total(), "fault"));
+            score.survivors().forEach(mutant -> out.println("  not noticed: " + mutant));
+        });
+        out.println((report.passed() ? "OK: " : "FAILED: ") + "minimum score " + report.gate().minimum() + "%"
+                + (report.problems().isEmpty() ? "" : ", no scores were saved"));
     }
 
     private static long distinctUseCases(List<TraceRow> rows) {

@@ -1,13 +1,17 @@
 package dev.olli.bootstrap;
 
 import dev.olli.adapter.FileSourceText;
+import dev.olli.adapter.ProjectSources;
 import dev.olli.adapter.coverage.JacocoTestGroupRunner;
 import dev.olli.adapter.coverage.JsonCoverageStore;
+import dev.olli.adapter.mutation.JsonMutationStore;
+import dev.olli.adapter.mutation.PitMutationRunner;
 import dev.olli.adapter.gherkin.GherkinSpecSource;
 import dev.olli.adapter.javasource.JavaDeclaredLinkSource;
 import dev.olli.adapter.yaml.YamlGlossarySource;
 import dev.olli.application.CheckProject;
 import dev.olli.application.CoverProject;
+import dev.olli.application.MutateProject;
 import dev.olli.application.RedFirst;
 import dev.olli.application.ModelRouter;
 import dev.olli.application.TraceBrowser;
@@ -16,9 +20,11 @@ import dev.olli.application.port.out.CoverageStore;
 import dev.olli.application.port.out.DeclaredLinkSource;
 import dev.olli.application.port.out.GlossarySource;
 import dev.olli.application.port.out.ModelProvider;
+import dev.olli.application.port.out.MutationStore;
 import dev.olli.application.port.out.SpecSource;
 import dev.olli.application.port.out.StepLinks;
 import dev.olli.application.port.out.TestGroupRunner;
+import dev.olli.domain.mutation.MutationGate;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -51,15 +57,43 @@ public class OlliConfiguration {
 
     @Bean
     CheckProject checkProject(GlossarySource glossaries, SpecSource specs, DeclaredLinkSource links,
-                              CoverageStore coverage) {
-        return new CheckProject(glossaries, specs, links, coverage);
+                              CoverageStore coverage, MutationStore mutations, MutationGate mutationGate) {
+        return new CheckProject(glossaries, specs, links, coverage, mutations, mutationGate);
     }
 
     @Bean
-    CoverageStore coverageStore(ProjectDirectory project, OlliProperties properties) {
+    ProjectSources projectSources(ProjectDirectory project, OlliProperties properties) {
         List<Path> roots = new ArrayList<>(project.roots("code-roots", properties.codeRoots()));
         roots.addAll(project.roots("test-roots", properties.testRoots()));
-        return new JsonCoverageStore(project.path(), roots);
+        return new ProjectSources(project.path(), roots);
+    }
+
+    @Bean
+    CoverageStore coverageStore(ProjectSources sources) {
+        return new JsonCoverageStore(sources);
+    }
+
+    @Bean
+    MutationStore mutationStore(ProjectSources sources) {
+        return new JsonMutationStore(sources);
+    }
+
+    @Bean
+    MutationGate mutationGate(OlliProperties properties) {
+        return new MutationGate(properties.mutation().minimumScore());
+    }
+
+    /** Lazy, because only the mutate command needs its configuration. */
+    @Bean
+    @Lazy
+    MutateProject mutateProject(ProjectDirectory project, OlliProperties properties, MutationStore store,
+                                MutationGate gate) {
+        List<String> command = properties.mutation().command();
+        if (command.isEmpty()) {
+            throw new ConfigurationProblem("mutation.command is not set");
+        }
+        return new MutateProject(new PitMutationRunner(project.path(), command,
+                project.roots("code-roots", properties.codeRoots())), store, gate);
     }
 
     @Bean

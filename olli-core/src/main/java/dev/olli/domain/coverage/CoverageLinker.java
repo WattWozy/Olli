@@ -5,7 +5,6 @@ import dev.olli.domain.finding.Outcome;
 import dev.olli.domain.finding.SourceLocation;
 import dev.olli.domain.spec.SpecStatus;
 import dev.olli.domain.trace.CodeType;
-import dev.olli.domain.trace.TestType;
 import dev.olli.domain.trace.TraceGraph;
 import dev.olli.domain.trace.TraceRow;
 import java.util.ArrayList;
@@ -19,19 +18,13 @@ public final class CoverageLinker {
     private CoverageLinker() {
     }
 
-    /** The test groups whose coverage counts: those of approved specs. */
-    public static List<String> groupsToMeasure(TraceGraph graph) {
-        return graph.rows().stream().filter(CoverageLinker::isApproved)
-                .flatMap(row -> row.testGroups().stream()).map(TestType::name).distinct().toList();
-    }
-
     /** @param specFindings tells which specs conflict (SPEC-05) */
     public static Outcome<TraceGraph> link(TraceGraph graph, Optional<StoredCoverage> stored, List<Finding> specFindings) {
         if (stored.isEmpty()) {
             return new Outcome<>(graph, List.of());
         }
         Coverage coverage = stored.get().coverage();
-        if (!stored.get().upToDate() || !coverage.footprints().keySet().containsAll(groupsToMeasure(graph))) {
+        if (!stored.get().upToDate() || !coverage.footprints().keySet().containsAll(graph.groupsToMeasure())) {
             return new Outcome<>(graph, List.of(Finding.warning("CODE-04", stored.get().location(),
                     "coverage is out of date and not used, run 'olli cover'")));
         }

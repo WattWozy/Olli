@@ -4,10 +4,11 @@ import dev.olli.application.CheckProject;
 import dev.olli.application.CheckReport;
 import dev.olli.application.CoverProject;
 import dev.olli.application.CoverReport;
+import dev.olli.application.MutateProject;
+import dev.olli.application.MutationReport;
 import dev.olli.application.RedFirst;
 import dev.olli.application.RedReport;
 import dev.olli.application.port.out.ReportSink;
-import dev.olli.domain.coverage.CoverageLinker;
 import dev.olli.domain.trace.TestType;
 import dev.olli.domain.trace.TraceRow;
 import java.io.PrintStream;
@@ -24,15 +25,17 @@ public final class CliRunner {
     private final CheckProject checkProject;
     private final Supplier<CoverProject> coverProject;
     private final Supplier<RedFirst> redFirst;
+    private final Supplier<MutateProject> mutateProject;
     private final ReportSink reports;
     private final PrintStream err;
 
     /** Suppliers are used only when needed, because they need configuration other commands do without. */
     public CliRunner(CheckProject checkProject, Supplier<CoverProject> coverProject, Supplier<RedFirst> redFirst,
-                     ReportSink reports, PrintStream err) {
+                     Supplier<MutateProject> mutateProject, ReportSink reports, PrintStream err) {
         this.checkProject = checkProject;
         this.coverProject = coverProject;
         this.redFirst = redFirst;
+        this.mutateProject = mutateProject;
         this.reports = reports;
         this.err = err;
     }
@@ -46,20 +49,43 @@ public final class CliRunner {
             }
             case TRACE -> trace(report, arguments.query());
             case COVER -> cover(report);
+            case MUTATE -> mutate(report);
             case RED -> red(report, arguments.query());
         };
     }
 
     private int cover(CheckReport report) {
         CoverProject measurement = coverProject.get();
-        if (!report.passed()) {
-            err.println("The trace graph has errors, run 'olli check' and fix them first.");
+        if (hasBrokenLinks(report)) {
             return FAILED;
         }
-        CoverReport result = measurement.cover(CoverageLinker.groupsToMeasure(report.graph()),
-                group -> err.println("Running " + group));
+        CoverReport result = measurement.cover(report.graph().groupsToMeasure(), this::announce);
         reports.cover(result);
         return result.passed() ? OK : FAILED;
+    }
+
+    private int mutate(CheckReport report) {
+        MutateProject measurement = mutateProject.get();
+        if (hasBrokenLinks(report)) {
+            return FAILED;
+        }
+        MutationReport result = measurement.mutate(report.graph().groupsToMeasure(), this::announce);
+        reports.mutate(result);
+        return result.passed() ? OK : FAILED;
+    }
+
+    /** A low mutation score does not count, because measuring again is how it gets fixed. */
+    private boolean hasBrokenLinks(CheckReport report) {
+        boolean broken = report.findings().stream()
+                .anyMatch(finding -> finding.isError() && !finding.requirement().equals("TEST-06"));
+        if (broken) {
+            err.println("The trace graph has errors, run 'olli check' and fix them first.");
+        }
+        return broken;
+    }
+
+    private void announce(String testGroup) {
+        err.println("Running " + testGroup);
     }
 
     /** Does not need a graph without errors: a spec whose code is still missing is the normal case. */

@@ -23,5 +23,7 @@ jobs:
         run: mvn -B verify
       - name: Measure the code each spec's tests run
         run: java -jar olli-web/target/olli.jar cover --project examples/invoicing
+      - name: Judge each spec's tests by mutation
+        run: java -jar olli-web/target/olli.jar mutate --project examples/invoicing
       - name: Check the trace graph
         run: java -jar olli-web/target/olli.jar check --project examples/invoicing

@@ -1,6 +1,6 @@
 package dev.olli.adapter.coverage;
 
-import dev.olli.adapter.SourceFiles;
+import dev.olli.adapter.ProjectSources;
 import dev.olli.application.port.out.CoverageStore;
 import dev.olli.domain.coverage.CodeLines;
 import dev.olli.domain.coverage.Coverage;
@@ -9,13 +9,8 @@ import dev.olli.domain.coverage.StoredCoverage;
 import dev.olli.domain.finding.SourceLocation;
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.HexFormat;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -36,39 +31,25 @@ public final class JsonCoverageStore implements CoverageStore {
     }
 
     private final JsonMapper mapper = JsonMapper.builder().build();
-    private final Path project;
+    private final ProjectSources sources;
     private final Path file;
-    private final List<Path> sourceRoots;
 
-    public JsonCoverageStore(Path project, List<Path> sourceRoots) {
-        this.project = project;
-        this.file = project.resolve(".olli").resolve("coverage.json");
-        this.sourceRoots = List.copyOf(sourceRoots);
+    public JsonCoverageStore(ProjectSources sources) {
+        this.sources = sources;
+        this.file = sources.measurement("coverage.json");
     }
 
     @Override
     public String sources() {
-        try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            for (Path source : SourceFiles.find(sourceRoots, name -> name.endsWith(".java"))) {
-                byte[] content = Files.readAllBytes(source);
-                digest.update((relative(source.toString()) + "\n" + content.length + "\n").getBytes(StandardCharsets.UTF_8));
-                digest.update(content);
-            }
-            return HexFormat.of().formatHex(digest.digest());
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        return sources.fingerprint();
     }
 
     @Override
     public void save(Coverage coverage) {
         Map<String, Measured> footprints = new TreeMap<>();
         coverage.footprints().forEach((group, footprint) -> footprints.put(group,
-                new Measured(rename(footprint.lines(), this::relative), footprint.interfaces())));
-        Content content = new Content(coverage.sources(), rename(coverage.executable(), this::relative), footprints);
+                new Measured(rename(footprint.lines(), sources::relative), footprint.interfaces())));
+        Content content = new Content(coverage.sources(), rename(coverage.executable(), sources::relative), footprints);
         try {
             Files.createDirectories(file.getParent());
             Files.writeString(file, mapper.writeValueAsString(content));
@@ -99,13 +80,8 @@ public final class JsonCoverageStore implements CoverageStore {
         }
     }
 
-    private String relative(String path) {
-        return project.normalize().toAbsolutePath().relativize(Path.of(path).toAbsolutePath()).toString()
-                .replace('\\', '/');
-    }
-
     private CodeLines absolute(Map<String, Set<Integer>> lines) {
-        return new CodeLines(rename(new CodeLines(lines), path -> project.resolve(path).normalize().toString()));
+        return new CodeLines(rename(new CodeLines(lines), sources::resolve));
     }
 
     private static Map<String, Set<Integer>> rename(CodeLines lines, UnaryOperator<String> naming) {

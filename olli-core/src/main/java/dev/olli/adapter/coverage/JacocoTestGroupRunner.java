@@ -1,6 +1,7 @@
 package dev.olli.adapter.coverage;
 
 import dev.olli.adapter.ProjectCommand;
+import dev.olli.adapter.SourceFiles;
 import dev.olli.application.port.out.TestGroupRunner;
 import dev.olli.domain.coverage.CodeLines;
 import dev.olli.domain.coverage.Footprint;
@@ -132,7 +133,6 @@ public final class JacocoTestGroupRunner implements TestGroupRunner {
         if (type.getSourceFileName() == null) {
             return Optional.empty();
         }
-        return codeRoots.stream().map(root -> root.resolve(type.getPackageName()).resolve(type.getSourceFileName()))
-                .filter(Files::isRegularFile).map(Path::toString).findFirst();
+        return SourceFiles.sourceOf(codeRoots, type.getPackageName(), type.getSourceFileName()).map(Path::toString);
     }
 }

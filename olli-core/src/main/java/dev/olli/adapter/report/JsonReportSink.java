@@ -2,10 +2,12 @@ package dev.olli.adapter.report;
 
 import dev.olli.application.CheckReport;
 import dev.olli.application.CoverReport;
+import dev.olli.application.MutationReport;
 import dev.olli.application.RedReport;
 import dev.olli.application.port.out.ReportSink;
 import dev.olli.domain.coverage.Footprint;
 import dev.olli.domain.finding.Finding;
+import dev.olli.domain.mutation.MutationScore;
 import dev.olli.domain.trace.CodeType;
 import dev.olli.domain.trace.TestType;
 import dev.olli.domain.trace.TraceRow;
@@ -28,11 +30,20 @@ public final class JsonReportSink implements ReportSink {
 
     record Row(String id, String title, String status, String context, String owner, String source, String file,
                int line, List<String> testGroups, List<String> useCases, List<Covered> footprint,
-               Collection<String> interfaces) {
+               Collection<String> interfaces, Integer mutationScore) {
     }
 
-    /** The code a spec's tests run in one file; the whole list is null if it is not known, like the interfaces. */
+    /** The code a spec's tests run in one file; the whole list is null if it is not known, like the interfaces and the score. */
     record Covered(String file, Collection<Integer> lines) {
+    }
+
+    record Mutate(boolean passed, int minimum, List<Scored> testGroups, Map<String, String> problems) {
+    }
+
+    record Scored(String name, int score, int killed, int total, List<Survivor> survivors) {
+    }
+
+    record Survivor(String file, int line, String change) {
     }
 
     record Red(boolean red, String testGroup, String outcome, String details) {
@@ -80,6 +91,17 @@ public final class JsonReportSink implements ReportSink {
                 new Red(report.red(), report.testGroup(), report.outcome().name(), report.details())));
     }
 
+    @Override
+    public void mutate(MutationReport report) {
+        List<Scored> groups = report.scores().entrySet().stream().map(entry -> {
+            MutationScore score = entry.getValue();
+            return new Scored(entry.getKey(), score.percent(), score.killed(), score.total(), score.survivors().stream()
+                    .map(mutant -> new Survivor(mutant.file(), mutant.line(), mutant.change())).toList());
+        }).toList();
+        out.println(writer.writeValueAsString(
+                new Mutate(report.passed(), report.gate().minimum(), groups, report.problems())));
+    }
+
     private static List<Row> rows(List<TraceRow> rows) {
         return rows.stream().map(row -> {
             var spec = row.spec();
@@ -89,7 +111,8 @@ public final class JsonReportSink implements ReportSink {
                     row.useCases().stream().map(CodeType::name).toList(),
                     row.footprint().map(Footprint::lines).map(lines -> lines.files().stream()
                             .map(file -> new Covered(file, lines.in(file))).toList()).orElse(null),
-                    row.footprint().map(Footprint::interfaces).orElse(null));
+                    row.footprint().map(Footprint::interfaces).orElse(null),
+                    row.mutation().map(MutationScore::percent).orElse(null));
         }).toList();
     }
 

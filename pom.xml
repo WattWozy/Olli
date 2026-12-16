@@ -32,6 +32,8 @@
     <htmx.version>2.0.11</htmx.version>
     <jsoup.version>1.24.1</jsoup.version>
     <jacoco.version>0.8.16</jacoco.version>
+    <pitest.version>1.31.0</pitest.version>
+    <pitest-junit5.version>1.2.3</pitest-junit5.version>
   </properties>
 
   <dependencyManagement>

@@ -5,6 +5,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 
@@ -29,6 +30,16 @@ public final class SourceFiles {
                 .filter(path -> fileName.test(path.getFileName().toString()))
                 .distinct()
                 .toList();
+    }
+
+    /**
+     * The source file a class was compiled from, or empty if it is in no root, as with generated code.
+     *
+     * @param packagePath such as {@code shop/billing}
+     */
+    public static Optional<Path> sourceOf(List<Path> roots, String packagePath, String fileName) {
+        return roots.stream().map(root -> root.resolve(packagePath).resolve(fileName))
+                .filter(Files::isRegularFile).findFirst();
     }
 
     private static boolean isFixture(Path root, Path path) {

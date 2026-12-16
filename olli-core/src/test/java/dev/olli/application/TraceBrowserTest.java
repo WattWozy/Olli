@@ -17,6 +17,7 @@ import dev.olli.application.port.in.TraceQuery;
 import dev.olli.application.port.in.TraceView;
 import dev.olli.domain.finding.Outcome;
 import dev.olli.domain.finding.SourceLocation;
+import dev.olli.domain.mutation.MutationGate;
 import dev.olli.domain.glossary.RawGlossary;
 import dev.olli.domain.predicate.CompiledLine;
 import dev.olli.domain.spec.BusinessLayer;
@@ -91,7 +92,7 @@ class TraceBrowserTest {
         var check = new CheckProject(() -> new Outcome<>(List.of(GLOSSARY), List.of()),
                 () -> new Outcome<>(List.copyOf(scenarios), List.of()),
                 () -> new Outcome<>(new DeclaredTypes(List.copyOf(tests), List.copyOf(code)), List.of()),
-                Optional::empty);
+                Optional::empty, Optional::empty, new MutationGate(80));
         return new TraceBrowser(check, file -> List.of("source of " + file),
                 (specId, step) -> specId.equals("INV-1") ? List.of(new LineLink(CODE, "a.X", 7)) : List.of());
     }

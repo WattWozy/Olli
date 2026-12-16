@@ -2,6 +2,7 @@ package dev.olli.adapter.coverage;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dev.olli.adapter.ProjectSources;
 import dev.olli.domain.coverage.CodeLines;
 import dev.olli.domain.coverage.Coverage;
 import dev.olli.domain.coverage.Footprint;
@@ -25,7 +26,7 @@ class JsonCoverageStoreTest {
     @BeforeEach
     void createProject() throws IOException {
         source = Files.writeString(Files.createDirectories(project.resolve("src")).resolve("A.java"), "class A {}");
-        store = new JsonCoverageStore(project, List.of(project.resolve("src")));
+        store = new JsonCoverageStore(new ProjectSources(project, List.of(project.resolve("src"))));
     }
 
     private Coverage save() {

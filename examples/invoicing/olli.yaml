@@ -9,3 +9,8 @@ olli:
     command: [mvn, -B, -q, -f, ../../pom.xml, -pl, examples/invoicing, -am, test,
               "-Dtest={group}", -Dsurefire.failIfNoSpecifiedTests=false, "-Djacoco.destFile={exec}"]
     classes: [target/classes]
+  # How to judge one test group with PIT. {report} is the directory PIT writes mutations.xml to.
+  mutation:
+    command: [mvn, -B, -q, -Pmutation, -f, ../../pom.xml, -pl, examples/invoicing, -am, process-test-classes,
+              "-DtargetTests={group}", "-DreportsDirectory={report}"]
+    minimum-score: 80
