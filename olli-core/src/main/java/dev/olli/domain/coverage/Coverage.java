@@ -7,9 +7,9 @@ import java.util.Map;
  *
  * @param sources    fingerprint of the sources that were measured
  * @param executable every line that can run
- * @param footprints the lines each test group ran, by its class name
+ * @param footprints what each test group ran, by its class name
  */
-public record Coverage(String sources, CodeLines executable, Map<String, CodeLines> footprints) {
+public record Coverage(String sources, CodeLines executable, Map<String, Footprint> footprints) {
 
     public Coverage {
         footprints = Map.copyOf(footprints);

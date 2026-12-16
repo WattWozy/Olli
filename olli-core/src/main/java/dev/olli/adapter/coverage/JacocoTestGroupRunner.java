@@ -2,12 +2,13 @@ package dev.olli.adapter.coverage;
 
 import dev.olli.application.port.out.TestGroupRunner;
 import dev.olli.domain.coverage.CodeLines;
-import java.io.File;
+import dev.olli.domain.coverage.Footprint;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.Charset;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -32,16 +33,20 @@ public final class JacocoTestGroupRunner implements TestGroupRunner {
     private final Path project;
     private final List<String> command;
     private final List<Path> classes;
+    private final List<Path> testClasses;
     private final List<Path> codeRoots;
 
     /**
      * @param command {@code {group}} stands for the test class, {@code {exec}} for the file JaCoCo has to write
      * @param classes directories with the compiled code
+     * @param testClasses directories with the compiled tests, where fakes are found
      */
-    public JacocoTestGroupRunner(Path project, List<String> command, List<Path> classes, List<Path> codeRoots) {
+    public JacocoTestGroupRunner(Path project, List<String> command, List<Path> classes, List<Path> testClasses,
+                                 List<Path> codeRoots) {
         this.project = project;
         this.command = List.copyOf(command);
         this.classes = List.copyOf(classes);
+        this.testClasses = List.copyOf(testClasses);
         this.codeRoots = List.copyOf(codeRoots);
     }
 
@@ -82,7 +87,7 @@ public final class JacocoTestGroupRunner implements TestGroupRunner {
         }
         ExecFileLoader loader = new ExecFileLoader();
         loader.load(exec.toFile());
-        return Run.passed(lines(loader.getExecutionDataStore(), status -> (status & ICounter.FULLY_COVERED) != 0));
+        return Run.passed(footprint(loader.getExecutionDataStore()));
     }
 
     private static int waitFor(Process process) {
@@ -105,21 +110,36 @@ public final class JacocoTestGroupRunner implements TestGroupRunner {
 
     @Override
     public CodeLines executableLines() {
-        return lines(new ExecutionDataStore(), status -> status != ICounter.EMPTY);
+        return lines(analyze(new ExecutionDataStore(), classes), status -> status != ICounter.EMPTY);
     }
 
-    private CodeLines lines(ExecutionDataStore executed, IntPredicate wanted) {
+    private Footprint footprint(ExecutionDataStore executed) {
+        Collection<IClassCoverage> code = analyze(executed, classes);
+        Collection<IClassCoverage> tests = analyze(executed, testClasses.stream().filter(Files::isDirectory).toList());
+        return new Footprint(lines(code, JacocoTestGroupRunner::isCovered),
+                new TouchedInterfaces(classes, testClasses).by(code, tests));
+    }
+
+    static boolean isCovered(int status) {
+        return (status & ICounter.FULLY_COVERED) != 0;
+    }
+
+    private static Collection<IClassCoverage> analyze(ExecutionDataStore executed, List<Path> directories) {
         CoverageBuilder coverage = new CoverageBuilder();
         Analyzer analyzer = new Analyzer(executed, coverage);
-        for (Path directory : classes) {
+        for (Path directory : directories) {
             try {
-                analyzer.analyzeAll(new File(directory.toString()));
+                analyzer.analyzeAll(directory.toFile());
             } catch (IOException e) {
                 throw new UncheckedIOException(e);
             }
         }
+        return coverage.getClasses();
+    }
+
+    private CodeLines lines(Collection<IClassCoverage> types, IntPredicate wanted) {
         Map<String, Set<Integer>> lines = new HashMap<>();
-        for (IClassCoverage type : coverage.getClasses()) {
+        for (IClassCoverage type : types) {
             sourceOf(type).ifPresent(file -> {
                 Set<Integer> found = lines.computeIfAbsent(file, key -> new TreeSet<>());
                 for (int line = type.getFirstLine(); line >= 0 && line <= type.getLastLine(); line++) {

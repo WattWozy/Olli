@@ -6,6 +6,7 @@ import dev.olli.application.port.out.CoverageStore;
 import dev.olli.application.port.out.TestGroupRunner;
 import dev.olli.domain.coverage.CodeLines;
 import dev.olli.domain.coverage.Coverage;
+import dev.olli.domain.coverage.Footprint;
 import dev.olli.domain.coverage.StoredCoverage;
 import java.util.ArrayList;
 import java.util.List;
@@ -16,7 +17,7 @@ import org.junit.jupiter.api.Test;
 
 class CoverProjectTest {
 
-    private static final CodeLines RUN = new CodeLines(Map.of("A.java", Set.of(1)));
+    private static final Footprint RUN = new Footprint(new CodeLines(Map.of("A.java", Set.of(1))), Set.of("Port"));
     private static final CodeLines EXECUTABLE = new CodeLines(Map.of("A.java", Set.of(1, 2)));
 
     private final List<String> events = new ArrayList<>();

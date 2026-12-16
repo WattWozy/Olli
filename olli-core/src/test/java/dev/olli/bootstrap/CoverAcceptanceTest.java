@@ -145,6 +145,62 @@ class CoverAcceptanceTest {
         assertThat(olli("trace", "shop.Fee").out()).contains("A-1").contains("Fee.java").doesNotContain("A-2");
     }
 
+    /** The REL-01 example: which specs touch this port? */
+    @Test
+    void findsSpecsByTheInterfacesTheirCodeTouches() throws IOException {
+        for (String port : List.of("Called", "FakedByClass", "FakedByLambda", "Parent", "Unused", "NeverRun")) {
+            write("code/shop/" + port + ".java", "package shop; public interface " + port
+                    + (port.equals("Called") ? " extends Parent" : "") + " { int get(); }");
+        }
+        write("code/shop/Pay.java", """
+                package shop;
+                import dev.olli.annotations.*;
+                @UseCase @Spec({"A-1", "A-2"}) public class Pay {
+                    public int pay(Called port) {
+                        if (port == null) {
+                            return 0;
+                        }
+                        return port.get();
+                    }
+                }
+                """);
+        // The lambda for Called sits on the line that runs, but only A-1 runs its body.
+        write("test/shop/LateTest.java", test("LateTest", "A-1", """
+                new Pay().pay(() -> 1);
+                new FakedByClass() { public int get() { return 1; } }.get();
+                FakedByLambda fake = () -> 2; fake.get();
+                NeverRun idle = () -> 3;"""));
+        write("test/shop/InTimeTest.java", test("InTimeTest", "A-2", "new Pay().pay(null);"));
+        compile();
+        assertThat(olli("cover").exitCode()).isZero();
+
+        for (String port : List.of("Called", "Parent", "shop.FakedByClass", "FakedByLambda")) {
+            assertThat(olli("trace", port).out()).as(port).contains("A-1").doesNotContain("A-2");
+        }
+        assertThat(olli("trace", "Unused").exitCode()).isEqualTo(1);
+        assertThat(olli("trace", "NeverRun").exitCode()).isEqualTo(1);
+        assertThat(olli("trace", "Called").out()).contains("touches   shop.Called");
+        assertThat(new ObjectMapper().readTree(olli("trace", "A-1", "--format", "json").out()).at("/0/interfaces").toString())
+                .isEqualTo("[\"shop.Called\",\"shop.FakedByClass\",\"shop.FakedByLambda\",\"shop.Parent\"]");
+    }
+
+    @Test
+    void checkListsCodeSharedBySpecsAndWhereTheyConflict() throws IOException {
+        olli("cover");
+        Result check = olli("check");
+        assertThat(check.out()).contains("Code shared by specs:").containsPattern("Pay.java lines 3-5: A-1, A-2")
+                .doesNotContain("CODE-06");
+        assertThat(new ObjectMapper().readTree(olli("check", "--format", "json").out()).at("/sharedCode/0/specs").toString())
+                .isEqualTo("[\"A-1\",\"A-2\"]");
+
+        // Now both specs speak about late orders, but A-2 wants another fee.
+        Path feature = project.resolve("specs/shop.feature");
+        Files.writeString(feature, Files.readString(feature).replace("order.late = false", "order.late = true")
+                .replaceFirst("(?s)\\+= 5(.*)\\+= 5", "+= 5$1+= 7"));
+        assertThat(olli("check").out()).contains("A-2 contradicts A-1")
+                .containsPattern("WARNING .*Pay.java:3 \\[CODE-06\\] likely contradiction in the code: A-2 and A-1");
+    }
+
     @Test
     void checkListsOrphanCodeUntilTheSourcesChange() throws IOException {
         assertThat(olli("check").out()).doesNotContain("CODE-0");

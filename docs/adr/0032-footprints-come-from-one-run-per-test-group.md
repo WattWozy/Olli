@@ -15,7 +15,7 @@
 - Coverage is derived and can be rebuilt, so it is not a source of truth (NFR-03). Outdated line numbers or partial coverage would report false orphans.
 
 ## Consequences
-- Each group costs one start of the build tool, about 10 seconds for the example. Measuring only changed groups can be added later.
+- Each group costs one start of the build tool, about 10 seconds for the example. Faster ways are parked in ADR 0033.
 - Any edit to the sources makes all coverage outdated, even if it does not affect a group.
 - The managed project's build has to run JaCoCo.
-- `trace` finds specs by the files their tests run. Interfaces have no executable lines, so the REL-01 question "which specs touch `InvoiceRepository`?" is not answered by coverage yet.
+- `trace` finds specs by the files their tests run. Interfaces have no executable lines; ADR 0035 covers them.

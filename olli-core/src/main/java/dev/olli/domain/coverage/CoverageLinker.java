@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-/** Adds derived links to the declared ones: the code each approved spec's tests run (CODE-04, CODE-05). */
+/** Adds derived links to the declared ones: the code each approved spec's tests run (CODE-04 to CODE-06). */
 public final class CoverageLinker {
 
     private CoverageLinker() {
@@ -25,7 +25,8 @@ public final class CoverageLinker {
                 .flatMap(row -> row.testGroups().stream()).map(TestType::name).distinct().toList();
     }
 
-    public static Outcome<TraceGraph> link(TraceGraph graph, Optional<StoredCoverage> stored) {
+    /** @param specFindings tells which specs conflict (SPEC-05) */
+    public static Outcome<TraceGraph> link(TraceGraph graph, Optional<StoredCoverage> stored, List<Finding> specFindings) {
         if (stored.isEmpty()) {
             return new Outcome<>(graph, List.of());
         }
@@ -39,23 +40,24 @@ public final class CoverageLinker {
         List<Finding> findings = new ArrayList<>();
         rows.forEach(row -> row.footprint().ifPresent(footprint -> checkUseCases(row, footprint, findings)));
         findings.addAll(orphanCode(rows, coverage.executable()));
-        return new Outcome<>(graph.withRows(rows), findings);
+        findings.addAll(SharedCode.conflicts(rows, coverage.executable(), specFindings));
+        return new Outcome<>(graph.withCoverage(rows, SharedCode.in(rows, coverage.executable())), findings);
     }
 
     private static boolean isApproved(TraceRow row) {
         return row.spec().status() == SpecStatus.APPROVED;
     }
 
-    private static CodeLines footprint(TraceRow row, Map<String, CodeLines> footprints) {
-        return row.testGroups().stream().map(group -> footprints.get(group.name())).reduce(CodeLines.NONE, CodeLines::plus);
+    private static Footprint footprint(TraceRow row, Map<String, Footprint> footprints) {
+        return row.testGroups().stream().map(group -> footprints.get(group.name())).reduce(Footprint.NONE, Footprint::plus);
     }
 
-    private static void checkUseCases(TraceRow row, CodeLines footprint, List<Finding> findings) {
+    private static void checkUseCases(TraceRow row, Footprint footprint, List<Finding> findings) {
         if (row.testGroups().isEmpty()) {
             return;
         }
         for (CodeType useCase : row.useCases()) {
-            if (!footprint.files().contains(useCase.location().file())) {
+            if (!footprint.lines().files().contains(useCase.location().file())) {
                 findings.add(Finding.warning("CODE-04", useCase.location(), "the tests of " + row.spec().id()
                         + " never run its use case " + useCase.name()).about(List.of(row.spec().id(), useCase.name())));
             }
@@ -63,7 +65,8 @@ public final class CoverageLinker {
     }
 
     private static List<Finding> orphanCode(List<TraceRow> rows, CodeLines executable) {
-        CodeLines run = rows.stream().flatMap(row -> row.footprint().stream()).reduce(CodeLines.NONE, CodeLines::plus);
+        CodeLines run = rows.stream().flatMap(row -> row.footprint().stream()).map(Footprint::lines)
+                .reduce(CodeLines.NONE, CodeLines::plus);
         CodeLines orphans = executable.minus(run);
         return orphans.files().stream().map(file -> Finding.hint("CODE-05",
                 new SourceLocation(file, orphans.in(file).first()), "orphan code: no approved spec's tests run lines "

@@ -35,6 +35,11 @@ public final class ConsoleReportSink implements ReportSink {
             out.println("Technical tests without a spec:");
             technical.forEach(test -> out.println("  " + test.name() + ": " + test.technicalReason().orElse("")));
         }
+        if (!report.graph().sharedCode().isEmpty()) {
+            out.println("Code shared by specs:");
+            report.graph().sharedCode().forEach(shared -> out.println("  " + shared.file() + " lines "
+                    + String.join(", ", shared.lines()) + ": " + String.join(", ", shared.specIds())));
+        }
         out.println((report.passed() ? "OK: " : "FAILED: ")
                 + count(report.errors(), "error") + ", " + count(report.warnings(), "warning")
                 + ", " + count(report.hints(), "hint"));
@@ -49,8 +54,11 @@ public final class ConsoleReportSink implements ReportSink {
                     row.testGroups().stream().map(test -> "  test      " + test.name() + " (" + test.location() + ")"),
                     row.useCases().stream().map(code -> "  use case  " + code.name() + " (" + code.location() + ")"))
                     .forEach(out::println);
-            row.footprint().ifPresent(footprint -> footprint.files().forEach(file ->
-                    out.println("  runs      " + file + " (" + count(footprint.in(file).size(), "line") + ")")));
+            row.footprint().ifPresent(footprint -> {
+                footprint.lines().files().forEach(file -> out.println(
+                        "  runs      " + file + " (" + count(footprint.lines().in(file).size(), "line") + ")"));
+                footprint.interfaces().forEach(name -> out.println("  touches   " + name));
+            });
         }
     }
 

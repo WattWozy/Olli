@@ -15,7 +15,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
-/** Rebuilds the trace graph from the project's files and checks every rule (SPEC-01 to SPEC-07, REL-03, CODE-04, CODE-05, NFR-03). */
+/** Rebuilds the trace graph from the project's files and checks every rule (SPEC-01 to SPEC-07, REL-03, CODE-04 to CODE-06, NFR-03). */
 public final class CheckProject {
 
     private final GlossarySource glossarySource;
@@ -37,7 +37,7 @@ public final class CheckProject {
         var specs = collect(SpecAssembler.assemble(collect(specSource.load(), findings), glossaries), findings);
         findings.addAll(SpecVerifier.verify(specs.specs(), glossaries));
         var declared = collect(TraceAssembler.assemble(specs, collect(linkSource.load(), findings)), findings);
-        var graph = collect(CoverageLinker.link(declared, coverageSource.load()), findings);
+        var graph = collect(CoverageLinker.link(declared, coverageSource.load(), List.copyOf(findings)), findings);
         findings.sort(Comparator.comparing(Finding::severity));
         return new CheckReport(graph, glossaries, List.copyOf(findings));
     }

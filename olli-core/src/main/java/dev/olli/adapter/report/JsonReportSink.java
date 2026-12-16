@@ -3,6 +3,7 @@ package dev.olli.adapter.report;
 import dev.olli.application.CheckReport;
 import dev.olli.application.CoverReport;
 import dev.olli.application.port.out.ReportSink;
+import dev.olli.domain.coverage.Footprint;
 import dev.olli.domain.finding.Finding;
 import dev.olli.domain.trace.CodeType;
 import dev.olli.domain.trace.TestType;
@@ -17,14 +18,19 @@ import tools.jackson.databind.json.JsonMapper;
 /** Machine-readable output. The records below are its format, kept apart from the domain model. */
 public final class JsonReportSink implements ReportSink {
 
-    record Check(boolean passed, List<Row> specs, List<Technical> technicalTests, List<Problem> findings) {
+    record Check(boolean passed, List<Row> specs, List<Technical> technicalTests, List<Shared> sharedCode,
+                 List<Problem> findings) {
+    }
+
+    record Shared(String file, List<String> lines, List<String> specs) {
     }
 
     record Row(String id, String title, String status, String context, String owner, String source, String file,
-               int line, List<String> testGroups, List<String> useCases, List<Covered> footprint) {
+               int line, List<String> testGroups, List<String> useCases, List<Covered> footprint,
+               Collection<String> interfaces) {
     }
 
-    /** The code a spec's tests run in one file; the whole list is null if it is not known. */
+    /** The code a spec's tests run in one file; the whole list is null if it is not known, like the interfaces. */
     record Covered(String file, Collection<Integer> lines) {
     }
 
@@ -49,6 +55,8 @@ public final class JsonReportSink implements ReportSink {
         out.println(writer.writeValueAsString(new Check(report.passed(), rows(report.graph().rows()),
                 report.graph().technicalTests().stream()
                         .map(test -> new Technical(test.name(), test.technicalReason().orElse(""))).toList(),
+                report.graph().sharedCode().stream()
+                        .map(shared -> new Shared(shared.file(), shared.lines(), shared.specIds())).toList(),
                 report.findings().stream().map(JsonReportSink::problem).toList())));
     }
 
@@ -69,8 +77,9 @@ public final class JsonReportSink implements ReportSink {
                     spec.location().file(), spec.location().line(),
                     row.testGroups().stream().map(TestType::name).toList(),
                     row.useCases().stream().map(CodeType::name).toList(),
-                    row.footprint().map(lines -> lines.files().stream()
-                            .map(file -> new Covered(file, lines.in(file))).toList()).orElse(null));
+                    row.footprint().map(Footprint::lines).map(lines -> lines.files().stream()
+                            .map(file -> new Covered(file, lines.in(file))).toList()).orElse(null),
+                    row.footprint().map(Footprint::interfaces).orElse(null));
         }).toList();
     }
 

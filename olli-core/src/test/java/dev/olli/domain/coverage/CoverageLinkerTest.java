@@ -15,6 +15,7 @@ import dev.olli.domain.trace.TestCase;
 import dev.olli.domain.trace.TestType;
 import dev.olli.domain.trace.TraceGraph;
 import dev.olli.domain.trace.TraceRow;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -42,11 +43,14 @@ class CoverageLinkerTest {
     }
 
     private static Outcome<TraceGraph> link(StoredCoverage coverage, TraceRow... rows) {
-        return CoverageLinker.link(new TraceGraph(List.of(rows), List.of(), List.of(), List.of()), Optional.ofNullable(coverage));
+        return CoverageLinker.link(new TraceGraph(List.of(rows), List.of(), List.of(), List.of(), List.of()), Optional.ofNullable(coverage),
+                List.of());
     }
 
     private static StoredCoverage coverage(boolean upToDate, Map<String, CodeLines> footprints) {
-        return new StoredCoverage(new Coverage("hash", EXECUTABLE, footprints), STORE, upToDate);
+        Map<String, Footprint> measured = new HashMap<>();
+        footprints.forEach((group, lines) -> measured.put(group, new Footprint(lines, Set.of("shop.Orders"))));
+        return new StoredCoverage(new Coverage("hash", EXECUTABLE, measured), STORE, upToDate);
     }
 
     @Test
@@ -54,9 +58,12 @@ class CoverageLinkerTest {
         var outcome = link(coverage(true, Map.of("a.T", EXECUTABLE)), row("INV-1", SpecStatus.APPROVED, "a.T"));
 
         assertThat(outcome.findings()).isEmpty();
-        assertThat(outcome.value().rows().getFirst().footprint()).contains(EXECUTABLE);
+        assertThat(outcome.value().rows().getFirst().footprint())
+                .hasValueSatisfying(footprint -> assertThat(footprint.lines()).isEqualTo(EXECUTABLE));
         assertThat(outcome.value().find("Invoice")).hasSize(1);
         assertThat(outcome.value().find("Order")).isEmpty();
+        assertThat(outcome.value().find("Orders")).as("an interface the code uses").hasSize(1);
+        assertThat(outcome.value().find("shop.Orders")).hasSize(1);
     }
 
     @Test

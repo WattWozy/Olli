@@ -29,7 +29,7 @@ public final class TraceAssembler {
         assembler.checkInputPorts(types.code());
         List<TraceRow> rows = specs.specs().stream().map(assembler::row).toList();
         return new Outcome<>(new TraceGraph(rows, List.copyOf(assembler.technicalTests),
-                assembler.orphanTests(types.tests(), rows), orphanUseCases(types.code(), rows)), assembler.findings);
+                assembler.orphanTests(types.tests(), rows), orphanUseCases(types.code(), rows), List.of()), assembler.findings);
     }
 
     private List<TestType> orphanTests(List<TestType> tests, List<TraceRow> rows) {

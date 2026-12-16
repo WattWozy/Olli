@@ -1,12 +1,11 @@
 package dev.olli.adapter.coverage;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import dev.olli.domain.coverage.CodeLines;
 import dev.olli.domain.coverage.Coverage;
+import dev.olli.domain.coverage.Footprint;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -31,7 +30,7 @@ class JsonCoverageStoreTest {
 
     private Coverage save() {
         CodeLines lines = new CodeLines(Map.of(source.toString(), Set.of(1, 2)));
-        Coverage coverage = new Coverage(store.sources(), lines, Map.of("a.T", lines));
+        Coverage coverage = new Coverage(store.sources(), lines, Map.of("a.T", new Footprint(lines, Set.of("a.Port"))));
         store.save(coverage);
         return coverage;
     }
@@ -68,11 +67,14 @@ class JsonCoverageStoreTest {
         assertThat(store.load().orElseThrow().upToDate()).isFalse();
     }
 
+    /** Also the case after an upgrade that changes the format. */
     @Test
-    void saysWhatToDoWithABrokenFile() throws IOException {
-        save();
-        Files.writeString(project.resolve(".olli/coverage.json"), "{");
+    void anUnreadableFileCountsAsOutdated() throws IOException {
+        for (String content : List.of("{", "{}", "{\"footprints\": {\"a.T\": {\"src/A.java\": [1]}}}")) {
+            save();
+            Files.writeString(project.resolve(".olli/coverage.json"), content);
 
-        assertThatThrownBy(store::load).isInstanceOf(UncheckedIOException.class).hasMessageContaining("olli cover");
+            assertThat(store.load().orElseThrow().upToDate()).as(content).isFalse();
+        }
     }
 }

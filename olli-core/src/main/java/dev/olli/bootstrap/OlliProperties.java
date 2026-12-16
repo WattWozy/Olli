@@ -17,8 +17,10 @@ record OlliProperties(List<String> specRoots, List<String> testRoots, List<Strin
      *
      * @param command program and arguments, with {@code {group}} and {@code {exec}} as placeholders
      * @param classes directories with the compiled code
+     * @param testClasses directories with the compiled tests; their fakes show which interfaces are touched
      */
-    record Coverage(@DefaultValue List<String> command, @DefaultValue("target/classes") List<String> classes) {
+    record Coverage(@DefaultValue List<String> command, @DefaultValue("target/classes") List<String> classes,
+                    @DefaultValue("target/test-classes") List<String> testClasses) {
     }
 
     /** Role to model routing (ORC-01). */

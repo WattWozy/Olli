@@ -43,6 +43,11 @@ public record CodeLines(Map<String, Set<Integer>> byFile) {
         return new CodeLines(sum);
     }
 
+    /** The lines in both. */
+    public CodeLines and(CodeLines other) {
+        return minus(minus(other));
+    }
+
     public CodeLines minus(CodeLines other) {
         Map<String, Set<Integer>> rest = new TreeMap<>();
         byFile.forEach((file, lines) -> {

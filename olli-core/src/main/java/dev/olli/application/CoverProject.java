@@ -2,8 +2,8 @@ package dev.olli.application;
 
 import dev.olli.application.port.out.CoverageStore;
 import dev.olli.application.port.out.TestGroupRunner;
-import dev.olli.domain.coverage.CodeLines;
 import dev.olli.domain.coverage.Coverage;
+import dev.olli.domain.coverage.Footprint;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -24,7 +24,7 @@ public final class CoverProject {
     public CoverReport cover(List<String> testGroups, Consumer<String> progress) {
         // Taken first, so that an edit during the run makes the result out of date.
         String sources = store.sources();
-        Map<String, CodeLines> footprints = new LinkedHashMap<>();
+        Map<String, Footprint> footprints = new LinkedHashMap<>();
         Map<String, String> problems = new LinkedHashMap<>();
         for (String group : testGroups) {
             progress.accept(group);

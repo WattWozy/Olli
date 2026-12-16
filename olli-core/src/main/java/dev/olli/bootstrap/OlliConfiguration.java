@@ -70,7 +70,8 @@ public class OlliConfiguration {
         }
         // The command may create the class directories, so they are not checked here.
         List<Path> classes = coverage.classes().stream().map(project.path()::resolve).toList();
-        return new CoverProject(new JacocoTestGroupRunner(project.path(), coverage.command(), classes,
+        List<Path> testClasses = coverage.testClasses().stream().map(project.path()::resolve).toList();
+        return new CoverProject(new JacocoTestGroupRunner(project.path(), coverage.command(), classes, testClasses,
                 project.roots("code-roots", properties.codeRoots())), store);
     }
 
