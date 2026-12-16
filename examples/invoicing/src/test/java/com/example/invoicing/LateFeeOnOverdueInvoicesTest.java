@@ -21,7 +21,7 @@ class LateFeeOnOverdueInvoicesTest {
     private static final LocalDate TODAY = LocalDate.of(2026, 12, 15);
 
     private static Invoice invoice(InvoiceStatus status, int daysSinceIssue, boolean lateFeeApplied) {
-        return new Invoice(status, TODAY.minusDays(daysSinceIssue), new BigDecimal("200"), BigDecimal.TEN,
+        return new Invoice("2026-001", status, TODAY.minusDays(daysSinceIssue), new BigDecimal("200"), BigDecimal.TEN,
                 lateFeeApplied);
     }
 

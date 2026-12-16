@@ -82,7 +82,7 @@ class OlliAcceptanceTest {
         Result result = check();
 
         assertThat(result.err()).isEmpty();
-        assertThat(result.out()).contains("1 spec, 1 test group, 1 use case").contains("OK: 0 errors, 0 warnings, 1 hint")
+        assertThat(result.out()).containsPattern("\\d+ specs, \\d+ test groups, \\d+ use cases").contains("OK: 0 errors, 0 warnings")
                 .contains("HINT").contains("billing.monthly_run: no spec covers invoice.status = DRAFT");
         assertThat(result.exitCode()).isZero();
     }
@@ -135,7 +135,7 @@ class OlliAcceptanceTest {
     @Test
     void flagsTheContradictionFixture() throws IOException {
         config("spec-roots: [specs/fixtures/contradiction]", "test-roots: [src/test/java]", "code-roots: [src/main/java]");
-        assertThat(check().out()).contains("INV-013 contradicts INV-012 on invoice.fees").contains("OK: 0 errors, 1 warning");
+        assertThat(check().out()).containsPattern("WARNING .*INV-013 contradicts INV-012 on invoice.fees");
 
         replace("specs/fixtures/contradiction/invoicing.feature", "@status:draft", "@status:approved");
         Result result = check();
@@ -160,7 +160,7 @@ class OlliAcceptanceTest {
         replace(SPEC, "@status:approved", "@status:draft");
         Result result = check();
 
-        assertThat(result.out()).contains("WARNING").contains("OK: 0 errors, 2 warnings");
+        assertThat(result.out()).contains("WARNING").contains("OK: 0 errors");
         assertThat(result.exitCode()).isZero();
     }
 

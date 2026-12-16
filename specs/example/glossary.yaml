@@ -10,6 +10,11 @@ terms:
       DISPUTED: ["disputed", "contested", "under dispute"]
     domain: Invoice.status
 
+  invoice.number:
+    type: text
+    synonyms: ["invoice number"]
+    domain: Invoice.number
+
   invoice.issued_at:
     type: date
     synonyms: ["issue date", "when we sent it", "invoice date"]
@@ -30,7 +35,21 @@ terms:
     synonyms: ["charged a late fee", "late fee already added"]
     domain: Invoice.lateFeeApplied
 
+  payment.reference:
+    type: text
+    synonyms: ["payment reference", "reference"]
+    domain: Payment.reference
+
+  payment.amount:
+    type: money
+    synonyms: ["paid amount"]
+    domain: Payment.amount
+
 events:
+  bank.payment_received:
+    synonyms: ["bank payment", "the bank reports a payment"]
+    domain: RecordBankPaymentUseCase
+
   billing.monthly_run:
     synonyms: ["monthly billing", "end-of-month run"]
     domain: MonthlyBillingUseCase

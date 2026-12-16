@@ -24,8 +24,8 @@ class GherkinSpecSourceTest {
         var outcome = new GherkinSpecSource(List.of(Path.of("../specs/example"))).load();
 
         assertThat(outcome.findings()).isEmpty();
-        assertThat(outcome.value()).singleElement().satisfies(scenario -> {
-            assertThat(scenario.title()).isEqualTo("Late fee on overdue invoices");
+        assertThat(outcome.value()).as("INV-012 is in the fixtures too").filteredOn(scenario ->
+                scenario.title().equals("Late fee on overdue invoices")).singleElement().satisfies(scenario -> {
             assertThat(scenario.tagLevels().getFirst()).containsExactly("@context:invoicing");
             assertThat(scenario.tagLevels().getLast()).contains("@id:INV-012");
             assertThat(scenario.business().when()).containsExactly("the monthly billing runs");

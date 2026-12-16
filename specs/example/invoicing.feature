@@ -14,3 +14,15 @@ Feature: Invoicing
     #       AND invoice.late_fee_applied = false
     # When  billing.monthly_run
     # Then  invoice.fees += invoice.amount * 0.05 AND invoice.late_fee_applied = true
+
+  @id:INV-014 @status:approved @owner:niklas @source:2026-12-16-session
+  Scenario: Mark invoice paid when the bank payment matches
+    Given an issued invoice
+    And a payment with the invoice number as reference, for the invoice amount plus any fees
+    When the bank reports the payment
+    Then the invoice is marked as paid
+    # compiled
+    # Given invoice.status = ISSUED AND payment.reference = invoice.number
+    #       AND payment.amount = invoice.amount + invoice.fees
+    # When  bank.payment_received
+    # Then  invoice.status = PAID
