@@ -2,6 +2,7 @@ package dev.olli.application;
 
 import dev.olli.application.port.out.CoverageStore;
 import dev.olli.application.port.out.TestGroupRunner;
+import dev.olli.application.port.out.TestGroupRunner.Outcome;
 import dev.olli.domain.coverage.Coverage;
 import dev.olli.domain.coverage.Footprint;
 import java.util.LinkedHashMap;
@@ -29,8 +30,11 @@ public final class CoverProject {
         for (String group : testGroups) {
             progress.accept(group);
             TestGroupRunner.Run run = runner.run(group);
-            run.problem().ifPresentOrElse(problem -> problems.put(group, problem),
-                    () -> footprints.put(group, run.covered()));
+            if (run.outcome() == Outcome.PASSED) {
+                footprints.put(group, run.covered());
+            } else {
+                problems.put(group, run.details());
+            }
         }
         // Incomplete coverage would make tested code look like orphan code.
         if (problems.isEmpty() && !testGroups.isEmpty()) {

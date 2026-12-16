@@ -7,6 +7,7 @@ import dev.olli.adapter.report.ConsoleReportSink;
 import dev.olli.adapter.report.JsonReportSink;
 import dev.olli.application.CheckProject;
 import dev.olli.application.CoverProject;
+import dev.olli.application.RedFirst;
 import dev.olli.application.port.out.ReportSink;
 import java.io.PrintStream;
 import org.springframework.boot.Banner;
@@ -14,7 +15,7 @@ import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
 
-/** The {@code check}, {@code trace} and {@code cover} commands. */
+/** The {@code check}, {@code trace}, {@code cover} and {@code red} commands. */
 public final class OlliApplication {
 
     private OlliApplication() {
@@ -28,7 +29,8 @@ public final class OlliApplication {
                 ReportSink reports = arguments.format() == Format.JSON
                         ? new JsonReportSink(out) : new ConsoleReportSink(out);
                 return new CliRunner(context.getBean(CheckProject.class),
-                        context.getBeanProvider(CoverProject.class)::getObject, reports, err).run(arguments);
+                        context.getBeanProvider(CoverProject.class)::getObject,
+                        context.getBeanProvider(RedFirst.class)::getObject, reports, err).run(arguments);
             }
         });
     }

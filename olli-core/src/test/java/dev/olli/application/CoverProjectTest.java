@@ -46,7 +46,7 @@ class CoverProjectTest {
             @Override
             public Run run(String testGroup) {
                 events.add("run " + testGroup);
-                return testGroup.equals(broken) ? Run.failed("red") : Run.passed(RUN);
+                return testGroup.equals(broken) ? Run.failed("red", Footprint.NONE) : Run.passed(RUN);
             }
 
             @Override

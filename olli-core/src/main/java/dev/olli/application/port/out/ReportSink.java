@@ -2,6 +2,7 @@ package dev.olli.application.port.out;
 
 import dev.olli.application.CheckReport;
 import dev.olli.application.CoverReport;
+import dev.olli.application.RedReport;
 import dev.olli.domain.trace.TraceRow;
 import java.util.List;
 
@@ -12,4 +13,6 @@ public interface ReportSink {
     void trace(List<TraceRow> rows);
 
     void cover(CoverReport report);
+
+    void red(RedReport report);
 }

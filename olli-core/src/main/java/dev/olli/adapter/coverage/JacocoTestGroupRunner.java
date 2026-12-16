@@ -1,11 +1,11 @@
 package dev.olli.adapter.coverage;
 
+import dev.olli.adapter.ProjectCommand;
 import dev.olli.application.port.out.TestGroupRunner;
 import dev.olli.domain.coverage.CodeLines;
 import dev.olli.domain.coverage.Footprint;
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.nio.charset.Charset;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collection;
@@ -20,18 +20,14 @@ import org.jacoco.core.analysis.Analyzer;
 import org.jacoco.core.analysis.CoverageBuilder;
 import org.jacoco.core.analysis.ICounter;
 import org.jacoco.core.analysis.IClassCoverage;
+import org.jacoco.core.data.ExecutionData;
 import org.jacoco.core.data.ExecutionDataStore;
 import org.jacoco.core.tools.ExecFileLoader;
 
 /** Runs a configured command per test group and reads the JaCoCo data it leaves behind (ADR 0032). */
 public final class JacocoTestGroupRunner implements TestGroupRunner {
 
-    private static final String GROUP = "{group}";
-    private static final String EXEC = "{exec}";
-    private static final int SHOWN_OUTPUT_LINES = 30;
-
-    private final Path project;
-    private final List<String> command;
+    private final ProjectCommand command;
     private final List<Path> classes;
     private final List<Path> testClasses;
     private final List<Path> codeRoots;
@@ -43,8 +39,7 @@ public final class JacocoTestGroupRunner implements TestGroupRunner {
      */
     public JacocoTestGroupRunner(Path project, List<String> command, List<Path> classes, List<Path> testClasses,
                                  List<Path> codeRoots) {
-        this.project = project;
-        this.command = List.copyOf(command);
+        this.command = new ProjectCommand(project, command);
         this.classes = List.copyOf(classes);
         this.testClasses = List.copyOf(testClasses);
         this.codeRoots = List.copyOf(codeRoots);
@@ -53,59 +48,39 @@ public final class JacocoTestGroupRunner implements TestGroupRunner {
     @Override
     public Run run(String testGroup) {
         try {
-            Path directory = Files.createTempDirectory("olli-cover");
-            Path exec = directory.resolve("jacoco.exec");
-            Path output = directory.resolve("output.txt");
+            Path exec = Files.createTempFile("olli-cover", ".exec");
             try {
-                return run(testGroup, exec, output);
+                // JaCoCo creates it, so that a missing file means that nothing was recorded.
+                Files.delete(exec);
+                return run(testGroup, exec);
             } finally {
                 Files.deleteIfExists(exec);
-                Files.deleteIfExists(output);
-                Files.deleteIfExists(directory);
             }
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
     }
 
-    private Run run(String testGroup, Path exec, Path output) throws IOException {
-        List<String> arguments = command.stream()
-                .map(part -> part.replace(GROUP, testGroup).replace(EXEC, exec.toString())).toList();
-        Process process;
-        try {
-            process = new ProcessBuilder(arguments).directory(project.toAbsolutePath().toFile())
-                    .redirectErrorStream(true).redirectOutput(output.toFile()).start();
-        } catch (IOException e) {
-            return Run.failed(e.getMessage());
-        }
-        int exitCode = waitFor(process);
-        if (exitCode != 0) {
-            return Run.failed("exit code " + exitCode + System.lineSeparator() + lastLines(output));
-        }
+    private Run run(String testGroup, Path exec) throws IOException {
+        ProjectCommand.Result result = command.run(Map.of("{group}", testGroup, "{exec}", exec.toString()));
         if (!Files.isRegularFile(exec)) {
-            return Run.failed("the command wrote no coverage; it has to pass " + EXEC + " to JaCoCo as the destination file");
+            return Run.notRun(result.succeeded() ? "the command wrote no coverage; it has to pass {exec} to JaCoCo "
+                    + "as the destination file" : result.output());
         }
         ExecFileLoader loader = new ExecFileLoader();
         loader.load(exec.toFile());
-        return Run.passed(footprint(loader.getExecutionDataStore()));
-    }
-
-    private static int waitFor(Process process) {
-        try {
-            process.getOutputStream().close();
-            return process.waitFor();
-        } catch (InterruptedException e) {
-            process.destroy();
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("interrupted while running tests", e);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
+        ExecutionDataStore executed = loader.getExecutionDataStore();
+        if (!ran(testGroup, executed)) {
+            return Run.notRun("no test of " + testGroup + " ran, or JaCoCo is told to leave out test classes"
+                    + System.lineSeparator() + result.output());
         }
+        return result.succeeded() ? Run.passed(footprint(executed)) : Run.failed(result.output(), footprint(executed));
     }
 
-    private static String lastLines(Path output) throws IOException {
-        List<String> lines = new String(Files.readAllBytes(output), Charset.defaultCharset()).lines().toList();
-        return String.join(System.lineSeparator(), lines.subList(Math.max(0, lines.size() - SHOWN_OUTPUT_LINES), lines.size()));
+    private static boolean ran(String testGroup, ExecutionDataStore executed) {
+        String name = testGroup.replace('.', '/');
+        return executed.getContents().stream().filter(ExecutionData::hasHits).map(ExecutionData::getName)
+                .anyMatch(found -> found.equals(name) || found.startsWith(name + "$"));
     }
 
     @Override

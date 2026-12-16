@@ -225,6 +225,59 @@ class CoverAcceptanceTest {
         assertThat(project.resolve(".olli")).doesNotExist();
     }
 
+    /** TEST-05: a test group has to fail before code is written for it. */
+    @Test
+    void redAcceptsAFailingTestGroup() throws IOException {
+        write("test/shop/LateTest.java", test("LateTest", "A-1", "throw new AssertionError(\"wrong fee\");"));
+        compile();
+        Result red = olli("red", "A-1");
+
+        assertThat(red.out()).contains("wrong fee").contains("OK: shop.LateTest is red");
+        assertThat(red.exitCode()).isZero();
+        assertThat(new ObjectMapper().readTree(olli("red", "A-1", "--format", "json").out()).get("red").asBoolean()).isTrue();
+    }
+
+    @Test
+    void redRejectsATestGroupThatPasses() {
+        Result red = olli("red", "A-1");
+
+        assertThat(red.out()).contains("REJECTED: shop.LateTest passes against the current code");
+        assertThat(red.exitCode()).isEqualTo(1);
+    }
+
+    /** A build that breaks before the tests start proves nothing about them. */
+    @Test
+    void redRejectsARunWithoutTests() throws IOException {
+        Files.delete(project.resolve("classes/shop/LateTest.class"));
+        Result red = olli("red", "A-1");
+
+        assertThat(red.out()).contains("REJECTED: shop.LateTest did not run");
+        assertThat(red.exitCode()).isEqualTo(1);
+    }
+
+    /** A new spec has tests but no code yet, which check reports as an error. */
+    @Test
+    void redWorksBeforeThereIsAUseCaseButNeedsATestGroup() throws IOException {
+        write("code/shop/Pay.java", Files.readString(project.resolve("code/shop/Pay.java")).replace("\"A-2\"", ""));
+        Files.delete(project.resolve("test/shop/LateTest.java"));
+
+        assertThat(olli("check").exitCode()).isEqualTo(1);
+        assertThat(olli("red", "A-2").out()).contains("shop.InTimeTest passes");
+        assertThat(olli("red", "A-1").err()).contains("A-1 has 0 test groups");
+        assertThat(olli("red", "A-9").err()).contains("no spec A-9");
+        assertThat(olli("red", "A-9").exitCode()).isEqualTo(1);
+    }
+
+    @Test
+    void coverNoticesThatNoTestRan() throws IOException {
+        config(JAVA, "-javaagent:" + AgentJar.extractToTempLocation() + "=destfile={exec}", "-cp", "classes",
+                "shop.InTimeTest");
+        Result cover = olli("cover");
+
+        assertThat(cover.out()).contains("FAILED  shop.LateTest").contains("no test of shop.LateTest ran");
+        assertThat(cover.exitCode()).isEqualTo(1);
+    }
+
     @Test
     void explainsACommandThatRecordsNothingOrDoesNotExist() throws IOException {
         config(JAVA, "-cp", "classes", "{group}");

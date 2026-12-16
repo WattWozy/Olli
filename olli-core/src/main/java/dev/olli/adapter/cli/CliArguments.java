@@ -7,10 +7,10 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 
-/** @param query what to trace; empty for other commands */
+/** @param query what to trace, or the spec whose tests should be red; empty for other commands */
 public record CliArguments(Command command, String query, Path project, Format format) {
 
-    public enum Command { CHECK, TRACE, COVER }
+    public enum Command { CHECK, TRACE, COVER, RED }
 
     public enum Format { CONSOLE, JSON }
 
@@ -37,11 +37,12 @@ public record CliArguments(Command command, String query, Path project, Format f
             throw new UsageException("no command given");
         }
         Command command = choose(Command.values(), "command", words.getFirst());
-        int expected = command == Command.TRACE ? 2 : 1;
+        boolean takesQuery = command == Command.TRACE || command == Command.RED;
+        int expected = takesQuery ? 2 : 1;
         if (words.size() != expected) {
             throw new UsageException("wrong number of arguments for " + words.getFirst());
         }
-        return new CliArguments(command, command == Command.TRACE ? words.getLast() : "", project, format);
+        return new CliArguments(command, takesQuery ? words.getLast() : "", project, format);
     }
 
     private static String valueOf(String option, Iterator<String> remaining) {

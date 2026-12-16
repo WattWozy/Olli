@@ -4,8 +4,11 @@ import dev.olli.application.CheckProject;
 import dev.olli.application.CheckReport;
 import dev.olli.application.CoverProject;
 import dev.olli.application.CoverReport;
+import dev.olli.application.RedFirst;
+import dev.olli.application.RedReport;
 import dev.olli.application.port.out.ReportSink;
 import dev.olli.domain.coverage.CoverageLinker;
+import dev.olli.domain.trace.TestType;
 import dev.olli.domain.trace.TraceRow;
 import java.io.PrintStream;
 import java.util.List;
@@ -20,14 +23,16 @@ public final class CliRunner {
 
     private final CheckProject checkProject;
     private final Supplier<CoverProject> coverProject;
+    private final Supplier<RedFirst> redFirst;
     private final ReportSink reports;
     private final PrintStream err;
 
-    /** @param coverProject created only when needed, because it needs configuration other commands do without */
-    public CliRunner(CheckProject checkProject, Supplier<CoverProject> coverProject, ReportSink reports,
-                     PrintStream err) {
+    /** Suppliers are used only when needed, because they need configuration other commands do without. */
+    public CliRunner(CheckProject checkProject, Supplier<CoverProject> coverProject, Supplier<RedFirst> redFirst,
+                     ReportSink reports, PrintStream err) {
         this.checkProject = checkProject;
         this.coverProject = coverProject;
+        this.redFirst = redFirst;
         this.reports = reports;
         this.err = err;
     }
@@ -41,6 +46,7 @@ public final class CliRunner {
             }
             case TRACE -> trace(report, arguments.query());
             case COVER -> cover(report);
+            case RED -> red(report, arguments.query());
         };
     }
 
@@ -54,6 +60,23 @@ public final class CliRunner {
                 group -> err.println("Running " + group));
         reports.cover(result);
         return result.passed() ? OK : FAILED;
+    }
+
+    /** Does not need a graph without errors: a spec whose code is still missing is the normal case. */
+    private int red(CheckReport report, String specId) {
+        var row = report.graph().rows().stream().filter(found -> found.spec().id().equals(specId)).findFirst();
+        if (row.isEmpty()) {
+            err.println("no spec " + specId);
+            return FAILED;
+        }
+        List<TestType> groups = row.get().testGroups();
+        if (groups.size() != 1) {
+            err.println(specId + " has " + groups.size() + " test groups, expected one");
+            return FAILED;
+        }
+        RedReport result = redFirst.get().prove(groups.getFirst().name());
+        reports.red(result);
+        return result.red() ? OK : FAILED;
     }
 
     private int trace(CheckReport report, String query) {

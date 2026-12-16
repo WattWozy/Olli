@@ -2,6 +2,7 @@ package dev.olli.adapter.report;
 
 import dev.olli.application.CheckReport;
 import dev.olli.application.CoverReport;
+import dev.olli.application.RedReport;
 import dev.olli.application.port.out.ReportSink;
 import dev.olli.domain.coverage.Footprint;
 import dev.olli.domain.finding.Finding;
@@ -32,6 +33,9 @@ public final class JsonReportSink implements ReportSink {
 
     /** The code a spec's tests run in one file; the whole list is null if it is not known, like the interfaces. */
     record Covered(String file, Collection<Integer> lines) {
+    }
+
+    record Red(boolean red, String testGroup, String outcome, String details) {
     }
 
     record Cover(boolean passed, int testGroups, Map<String, String> problems) {
@@ -68,6 +72,12 @@ public final class JsonReportSink implements ReportSink {
     @Override
     public void cover(CoverReport report) {
         out.println(writer.writeValueAsString(new Cover(report.passed(), report.testGroups(), report.problems())));
+    }
+
+    @Override
+    public void red(RedReport report) {
+        out.println(writer.writeValueAsString(
+                new Red(report.red(), report.testGroup(), report.outcome().name(), report.details())));
     }
 
     private static List<Row> rows(List<TraceRow> rows) {

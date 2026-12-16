@@ -2,6 +2,7 @@ package dev.olli.adapter.report;
 
 import dev.olli.application.CheckReport;
 import dev.olli.application.CoverReport;
+import dev.olli.application.RedReport;
 import dev.olli.application.port.out.ReportSink;
 import dev.olli.domain.finding.Finding;
 import dev.olli.domain.trace.CodeType;
@@ -71,6 +72,17 @@ public final class ConsoleReportSink implements ReportSink {
         out.println(report.passed() ? "OK: " + count(report.testGroups(), "test group") + " measured"
                 : "FAILED: " + report.problems().size() + " of " + count(report.testGroups(), "test group")
                         + ", no coverage was saved");
+    }
+
+    @Override
+    public void red(RedReport report) {
+        report.details().lines().forEach(line -> out.println("  " + line));
+        out.println(switch (report.outcome()) {
+            case FAILED -> "OK: " + report.testGroup() + " is red. Check above that it fails for the right reason.";
+            case PASSED -> "REJECTED: " + report.testGroup()
+                    + " passes against the current code, so it asks for nothing new";
+            case NOT_RUN -> "REJECTED: " + report.testGroup() + " did not run, so it is not red";
+        });
     }
 
     private static long distinctUseCases(List<TraceRow> rows) {

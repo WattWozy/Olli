@@ -18,7 +18,8 @@ Spec files, glossary, trace graph, CI invariants.
 - Done: SPEC-05, SPEC-06, SPEC-07 (contradiction, redundancy, completeness on predicates)
 - Done: CODE-04, CODE-05 (coverage-derived mapping, orphan code; ADR 0032)
 - Done: CODE-06 (shared code and where it conflicts; ADR 0035)
-- TEST-05, TEST-06 (red-first, mutation gate)
+- Done: TEST-05 (red first; ADR 0036)
+- TEST-06 (mutation gate)
 - REL-01 (queries needing mutation data; "which specs touch X?" is done for classes and interfaces)
 - Done: UI-01 to UI-05 (read-only web UI on declared links)
 - Deferred: UI-06 (hover links), until ADR 0034 is decided
